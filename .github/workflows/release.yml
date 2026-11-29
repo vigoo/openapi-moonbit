@@ -40,6 +40,7 @@ jobs:
 
       - name: Check, format, and test all targets
         run: |
+          moon update
           moon check --target all --deny-warn
           moon fmt --check
           moon test --target native
@@ -81,6 +82,7 @@ jobs:
         env:
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: |
+          moon update
           FLAG=""
           if [ "$DRY_RUN" = "true" ]; then
             FLAG="--dry-run"
@@ -148,7 +150,9 @@ jobs:
           echo "$env:USERPROFILE\.moon\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Build release CLI binary
-        run: moon build --target native --release openapi_to_moonbit/cmd/openapi_moonbit
+        run: |
+          moon update
+          moon build --target native --release openapi_to_moonbit/cmd/openapi_moonbit
 
       - name: Package binary (Unix)
         if: runner.os != 'Windows'

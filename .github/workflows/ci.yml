@@ -22,6 +22,9 @@ jobs:
           moonc -v
           moonfmt --version || true
 
+      - name: Update mooncakes registry index
+        run: moon update
+
       - name: Check all targets (strict warnings)
         run: moon check --target all --deny-warn
 
