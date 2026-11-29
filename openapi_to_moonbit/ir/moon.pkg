@@ -1,0 +1,8 @@
+// Semantic IR: resolved schema types, operations and tag grouping, built
+// over the OpenAPI document layer (spec/) and named through
+// moonbit_codegen/name.
+import {
+  "vigoo/openapi_to_moonbit/spec",
+  "vigoo/moonbit_codegen/name",
+  "moonbitlang/core/json" @cjson,
+}

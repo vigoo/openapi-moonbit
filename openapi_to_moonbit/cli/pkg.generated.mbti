@@ -1,0 +1,94 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/openapi_to_moonbit/cli"
+
+import {
+  "moonbitlang/core/argparse",
+  "moonbitlang/core/debug",
+  "moonbitlang/x/fs",
+  "vigoo/openapi_to_moonbit/config",
+  "vigoo/openapi_to_moonbit/gen",
+}
+
+// Values
+pub fn apply_cli_overrides(@config.GeneratorConfig, CliArgs) -> @config.GeneratorConfig
+
+pub fn build_command() -> @argparse.Command
+
+pub fn check_generated_project(String, @gen.GeneratedProject) -> Array[String] raise @fs.IOError
+
+pub fn ensure_dir_recursive(String) -> Unit raise @fs.IOError
+
+pub async fn format_project_with_moonfmt(@gen.GeneratedProject) -> @gen.GeneratedProject
+
+pub fn join_path(String, String) -> String
+
+pub fn parse_args(Array[String]) -> CliArgs raise CliError
+
+pub fn parse_manifest(String) -> Array[String]
+
+pub async fn run_cli(Array[String]) -> (Int32, Array[String], Array[String])
+
+pub async fn run_with_args(Array[String]) -> (Int32, Array[String])
+
+pub fn usage_text() -> String
+
+pub fn write_generated_project(String, @gen.GeneratedProject) -> WriteSummary raise @fs.IOError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror CliError {
+  CliError(String)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct CliArgs {
+  subcommand : Subcommand
+  spec_path : String
+  spec_paths : Array[String]
+  overlay_paths : Array[String]
+  diff_old_path : String
+  diff_new_path : String
+  diff_json : Bool
+  diff_fail_on_breaking : Bool
+  out_dir : String
+  config_path : String?
+  module_name : String?
+  module_version : String?
+  client_name : String?
+  error_name : String?
+  open_string_enums : Bool?
+  open_tagged_unions : Bool?
+  tri_state : Bool?
+  ignored_paths : Array[String]
+  global_tags : Array[String]
+  format_overrides : Map[String, String]
+  type_renames : Map[String, String]
+  operation_renames : Map[String, String]
+  model_split_threshold : Int32?
+  emit_tests : Bool?
+  emit_validators : Bool?
+  emit_typed_errors : Bool?
+  format : Bool
+  lenient : Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Subcommand {
+  Generate
+  Check
+  Inspect
+  Diff
+  Help(String)
+  Version(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct WriteSummary {
+  written : Int32
+  removed : Array[String]
+}
+
+// Type aliases
+
+// Traits

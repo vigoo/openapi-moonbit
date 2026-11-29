@@ -1,0 +1,22 @@
+// Direct JavaScript WHATWG `WebSocket` dialer (plan 4.8).
+// Uses `moonbitlang/core/async/js_async` (`run_promise`) so `dial` and `recv`
+// integrate cleanly with `async fn`, `async test`, `with_timeout`, and
+// structured cancellation on the JS target (browsers, Node.js, Deno, Bun, Edge).
+import {
+  "vigoo/openapi_client_runtime" @runtime,
+  "vigoo/openapi_client_runtime/ws",
+  "moonbitlang/core/async/js_async",
+}
+
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/debug",
+} for "test"
+
+options(
+  "allow-experimental-packages": [
+    "moonbitlang/core/async",
+    "moonbitlang/core/async/js_async",
+  ],
+  supported_targets: "js",
+)

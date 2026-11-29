@@ -1,0 +1,20 @@
+// Async `wasi:http@0.3.0` (WASIp3) transport adapter for components built with
+// `golemcloud/wit-bindgen` (`wit-bindgen-golem-2.0`).
+//
+// Pure MoonBit with zero conflicting FFI or duplicate `async-core` schedulers
+// so it integrates directly with the component's own `wit-bindgen`-generated
+// `async-core` and compiles across all targets (`wasm`, `wasm-gc`, `native`,
+// `js`).
+import {
+  "vigoo/openapi_client_runtime" @runtime,
+}
+
+#cfg(any(target="native", target="js", target="wasm"))
+import {
+  "moonbitlang/core/async",
+} for "test"
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/async" ],
+  targets: { "wasi_http_p3_async_test.mbt": [ "native", "js", "wasm" ] },
+)

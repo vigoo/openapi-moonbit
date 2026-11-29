@@ -1,0 +1,10 @@
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/json",
+  "moonbitstack/moonurl",
+}
+
+// Sans-IO runtime core: Headers, Request, Response, TransportError and the
+// Transport trait. JSON codecs, wire encodings, transports and the mock live
+// in subpackages.

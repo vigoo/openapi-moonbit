@@ -1,0 +1,21 @@
+// Scripted MockTransport for deterministic client tests without IO (plan 4.4).
+// Library code compiles on all targets; async tests run on native, js, wasm.
+import {
+  "vigoo/openapi_client_runtime" @runtime,
+  "vigoo/openapi_client_runtime/stream",
+  "vigoo/openapi_client_runtime/ws",
+  "moonbitlang/core/json" @cjson,
+}
+
+#cfg(any(target="native", target="js", target="wasm"))
+import {
+  "moonbitlang/core/async",
+} for "test"
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/async" ],
+  targets: {
+    "mock_transport_test.mbt": [ "native", "js", "wasm" ],
+    "middleware_test.mbt": [ "native", "js", "wasm" ],
+  },
+)

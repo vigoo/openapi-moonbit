@@ -1,0 +1,12 @@
+// moon.mod / moon.pkg / moon.work models, ImportSet with alias-collision
+// detection, and canonical text emission. Pure string emission — file writing
+// belongs to the generator CLI.
+import {
+  "vigoo/moonbit_codegen/doc",
+  "vigoo/moonbit_codegen/name",
+}
+
+import {
+  "moonbitlang/moon_config",
+  "moonbitlang/lexer/basic",
+} for "test"

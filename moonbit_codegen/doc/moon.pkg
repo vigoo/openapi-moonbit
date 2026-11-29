@@ -1,0 +1,2 @@
+// Backend-neutral source model: files, items, declarations, doc comments and
+// attributes. Zero dependencies — renderers can be swapped independently.

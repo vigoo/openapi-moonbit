@@ -1,0 +1,104 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/openapi_client_runtime/stream"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "vigoo/openapi_client_runtime",
+}
+
+// Values
+pub const DEFAULT_MAX_LINE_BYTES : Int32 = 1048576
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror StreamDecodeError {
+  Transport(@openapi_client_runtime.TransportError)
+  Decode(line~ : String, message~ : String)
+}
+
+// Types and methods
+pub struct BinaryStream {
+  // private fields
+}
+pub fn BinaryStream::close(Self) -> Unit
+pub fn BinaryStream::new(&ByteStream) -> Self
+pub async fn BinaryStream::next(Self) -> Bytes? raise @openapi_client_runtime.TransportError
+pub async fn BinaryStream::read_all(Self) -> Bytes raise @openapi_client_runtime.TransportError
+
+pub struct BufferedStreamingTransport[T] {
+  // private fields
+}
+pub fn[T] BufferedStreamingTransport::new(T) -> Self[T]
+pub async fn[T : @openapi_client_runtime.Transport] BufferedStreamingTransport::send_stream(Self[T], @openapi_client_runtime.Request) -> StreamingResponse raise @openapi_client_runtime.TransportError
+pub impl[T : @openapi_client_runtime.Transport] StreamingTransport for BufferedStreamingTransport[T]
+
+pub struct ChunkedByteStream {
+  // private fields
+}
+pub fn ChunkedByteStream::close(Self) -> Unit
+pub fn ChunkedByteStream::from_bytes(Bytes) -> Self
+pub fn ChunkedByteStream::from_chunks(Array[Bytes]) -> Self
+pub async fn ChunkedByteStream::read(Self) -> Bytes? raise @openapi_client_runtime.TransportError
+pub impl ByteStream for ChunkedByteStream
+
+pub struct NdjsonStream[T] {
+  // private fields
+}
+pub fn[T] NdjsonStream::close(Self[T]) -> Unit
+pub fn[T : @json.FromJson] NdjsonStream::new(&ByteStream, max_line_bytes? : Int32) -> Self[T]
+pub async fn[T] NdjsonStream::next(Self[T]) -> T? raise StreamDecodeError
+pub fn[T] NdjsonStream::with_decoder(&ByteStream, (@json.Json, @json.DecodeContext) -> T raise @json.JsonDecodeError, max_line_bytes? : Int32) -> Self[T]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SseEvent {
+  event : String
+  data : String
+  id : String?
+  retry_ms : Int32?
+}
+
+pub struct SseStream {
+  // private fields
+}
+pub fn SseStream::close(Self) -> Unit
+pub fn SseStream::last_event_id(Self) -> String?
+pub fn SseStream::new(&ByteStream, max_line_bytes? : Int32, max_event_bytes? : Int32) -> Self
+pub async fn SseStream::next(Self) -> SseEvent? raise @openapi_client_runtime.TransportError
+pub fn SseStream::retry_ms(Self) -> Int32?
+
+pub struct StreamingMiddlewareTransport[T] {
+  // private fields
+}
+pub fn[T] StreamingMiddlewareTransport::new(T, Array[&StreamingMiddleware]) -> Self[T]
+pub async fn[T : StreamingTransport] StreamingMiddlewareTransport::send_stream(Self[T], @openapi_client_runtime.Request) -> StreamingResponse raise @openapi_client_runtime.TransportError
+pub fn[T] StreamingMiddlewareTransport::with_middleware(Self[T], &StreamingMiddleware) -> Self[T]
+pub impl[T : @openapi_client_runtime.Transport] @openapi_client_runtime.Transport for StreamingMiddlewareTransport[T]
+pub impl[T : StreamingTransport] StreamingTransport for StreamingMiddlewareTransport[T]
+
+pub struct StreamingResponse {
+  // private fields
+}
+pub fn StreamingResponse::body(Self) -> &ByteStream
+pub fn StreamingResponse::close(Self) -> Unit
+pub fn StreamingResponse::headers(Self) -> @openapi_client_runtime.Headers
+pub fn StreamingResponse::new(status~ : Int32, headers~ : @openapi_client_runtime.Headers, body~ : &ByteStream) -> Self
+pub async fn StreamingResponse::read_all(Self, max_bytes? : Int32) -> Bytes raise @openapi_client_runtime.TransportError
+pub fn StreamingResponse::status(Self) -> Int32
+
+// Type aliases
+
+// Traits
+pub(open) trait ByteStream {
+  async fn read(Self) -> Bytes? raise @openapi_client_runtime.TransportError
+  fn close(Self) -> Unit
+}
+
+pub(open) trait StreamingMiddleware {
+  async fn handle_stream(Self, @openapi_client_runtime.Request, async (@openapi_client_runtime.Request) -> StreamingResponse raise @openapi_client_runtime.TransportError) -> StreamingResponse raise @openapi_client_runtime.TransportError
+}
+
+pub(open) trait StreamingTransport {
+  async fn send_stream(Self, @openapi_client_runtime.Request) -> StreamingResponse raise @openapi_client_runtime.TransportError
+}
+pub impl[T : StreamingTransport] StreamingTransport for @openapi_client_runtime.RetryTransport[T]

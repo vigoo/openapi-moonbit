@@ -1,0 +1,94 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/moonbit_codegen/project"
+
+import {
+  "moonbitlang/core/debug",
+  "vigoo/moonbit_codegen/doc",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct CfgImport {
+  condition : String
+  imports : ImportSet
+  suffix : String
+}
+pub fn CfgImport::new(String, ImportSet, suffix? : String) -> Self raise @doc.CodegenError
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ImportEntry {
+  path : String
+  alias_ : String?
+}
+pub fn ImportEntry::effective_alias(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub struct ImportSet {
+  // private fields
+}
+pub fn ImportSet::add(Self, String, as_? : String) -> Unit raise @doc.CodegenError
+pub fn ImportSet::add_all(Self, Self) -> Unit raise @doc.CodegenError
+pub fn ImportSet::add_all_dependencies(Self, Self) -> Unit raise @doc.CodegenError
+pub fn ImportSet::add_dependency(Self, String) -> Unit raise @doc.CodegenError
+pub fn ImportSet::copy_entries(Self) -> Array[ImportEntry]
+pub fn ImportSet::emit(Self, suffix? : String, sorted? : Bool) -> String
+pub fn ImportSet::emit_dependencies(Self, sorted? : Bool) -> String
+pub fn ImportSet::length(Self) -> Int32
+pub fn ImportSet::new() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct MoonMod {
+  header : Array[String]
+  name : String
+  version : String
+  readme : String?
+  repository : String?
+  license : String?
+  keywords : Array[String]
+  description : String?
+  preferred_target : String?
+  is_private : Bool
+  deps : ImportSet
+}
+pub fn MoonMod::emit(Self, sorted? : Bool) -> String
+pub fn MoonMod::new(String, String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct MoonPkg {
+  header : Array[String]
+  imports : ImportSet
+  test_imports : ImportSet
+  wbtest_imports : ImportSet
+  cfg_imports : Array[CfgImport]
+  mut allow_experimental : Array[String]
+  mut targets : Array[(String, Array[String])]
+  mut warnings : String?
+  mut supported_targets : String?
+  mut pkgtype : PkgType?
+}
+pub fn MoonPkg::emit(Self, sorted? : Bool) -> String
+pub fn MoonPkg::new() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct MoonWork {
+  header : Array[String]
+  members : Array[String]
+  preferred_target : String?
+}
+pub fn MoonWork::emit(Self) -> String
+pub fn MoonWork::new(Array[String]) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PkgType {
+  Library
+  Executable
+  ForeignLibrary
+}
+
+// Type aliases
+
+// Traits

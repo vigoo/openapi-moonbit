@@ -1,0 +1,38 @@
+// HTTP transport over `moonbitlang/core/async/http` (plan 4.5).
+// Supports `native`, `js`, and `wasm` (`core/async` does not support `wasm-gc`).
+import {
+  "vigoo/openapi_client_runtime" @runtime,
+  "vigoo/openapi_client_runtime/stream",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/http",
+}
+
+import {
+  "moonbitlang/core/debug",
+} for "test"
+
+#cfg(target="native")
+import {
+  "moonbitlang/core/async/socket",
+} for "test"
+
+#cfg(target="js")
+import {
+  "moonbitlang/core/async/js_async",
+} for "test"
+
+options(
+  "allow-experimental-packages": [
+    "moonbitlang/core/async",
+    "moonbitlang/core/async/http",
+    "moonbitlang/core/async/js_async",
+    "moonbitlang/core/async/socket",
+  ],
+  supported_targets: "native+js+wasm",
+  targets: {
+    "error_native.mbt": [ "native", "wasm" ],
+    "error_js.mbt": [ "js" ],
+    "core_async_live_test.mbt": [ "native" ],
+    "core_async_js_live_test.mbt": [ "js" ],
+  },
+)

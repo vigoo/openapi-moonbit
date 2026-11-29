@@ -1,0 +1,447 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/openapi_to_moonbit/spec"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn apply_overlay(Node, Node, Diagnostics) -> Node
+
+pub fn bundle_external_refs(Node, base_uri? : String, (String) -> String raise SpecError, Diagnostics) -> Node
+
+pub fn decode_document(Node, Diagnostics) -> OpenApiDoc?
+
+pub fn decode_fragment_segment(StringView) -> String?
+
+pub fn decode_header(Node, String, Diagnostics) -> RefOr[Header]?
+
+pub fn decode_parameter(Node, String, Diagnostics) -> RefOr[Parameter]?
+
+pub fn decode_path_item(Node, String, Diagnostics) -> PathItem?
+
+pub fn decode_path_item_ref(Node, String, Diagnostics) -> RefOr[PathItem]?
+
+pub fn decode_request_body(Node, String, Diagnostics) -> RefOr[RequestBody]?
+
+pub fn decode_response(Node, String, Diagnostics) -> RefOr[Response]?
+
+pub fn decode_schema(Node, String, Diagnostics) -> RefOr[Schema]?
+
+pub fn decode_security_scheme(Node, String, Diagnostics) -> RefOr[SecurityScheme]?
+
+pub fn json_pointer_escape(String) -> String
+
+pub fn json_pointer_unescape(StringView) -> String
+
+pub fn load_json(String, mode? : Mode) -> LoadedSpec raise SpecError
+
+pub fn load_node(Node, mode? : Mode, pre_diags? : Diagnostics) -> LoadedSpec raise SpecError
+
+pub fn load_yaml(String, mode? : Mode) -> LoadedSpec raise SpecError
+
+pub fn merge_documents(Array[Node], Diagnostics) -> Node
+
+pub fn parse_json_source(String) -> (Node, Array[SourceIssue]) raise SpecError
+
+pub fn parse_yaml_source(String) -> (Node, Array[SourceIssue]) raise SpecError
+
+pub fn pointer_join(String, String) -> String
+
+pub fn[T] ref_or_ref_value(RefOr[T]) -> String?
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror SpecError {
+  SpecError(String)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum AdditionalProperties {
+  Allowed(Bool)
+  Schema(RefOr[Schema])
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Components {
+  schemas : Array[(String, RefOr[Schema])]
+  security_schemes : Array[(String, RefOr[SecurityScheme])]
+  parameters : Array[(String, RefOr[Parameter])]
+  request_bodies : Array[(String, RefOr[RequestBody])]
+  responses : Array[(String, RefOr[Response])]
+  headers : Array[(String, RefOr[Header])]
+  path_items : Array[(String, RefOr[PathItem])]
+  other_sections : Array[(String, Node)]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Diagnostic {
+  severity : Severity
+  code : String
+  pointer : String
+  message : String
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Diagnostics {
+  mode : Mode
+  // private fields
+}
+pub fn Diagnostics::copy_items(Self) -> Array[Diagnostic]
+pub fn Diagnostics::error(Self, String, String, String) -> Unit
+pub fn Diagnostics::has_errors(Self) -> Bool
+pub fn Diagnostics::is_oas_31(Self) -> Bool
+pub fn Diagnostics::is_strict(Self) -> Bool
+pub fn Diagnostics::length(Self) -> Int32
+pub fn Diagnostics::messages(Self) -> Array[String]
+pub fn Diagnostics::new(mode? : Mode) -> Self
+pub fn Diagnostics::set_oas_31(Self, Bool) -> Unit
+pub fn Diagnostics::unsupported(Self, String, String, String) -> Unit
+pub fn Diagnostics::warning(Self, String, String, String) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub struct Discriminator {
+  property_name : String
+  mapping : Array[(String, String)]
+  extras : Array[(String, Node)]
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Header {
+  required : Bool
+  deprecated : Bool
+  description : String?
+  style : (ParameterStyle, Bool)
+  schema : RefOr[Schema]?
+  extras : Array[(String, Node)]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum HttpMethod {
+  Get
+  Put
+  Post
+  Delete
+  Options
+  Head
+  Patch
+  Trace
+}
+pub fn HttpMethod::of_key(String) -> Self?
+pub fn HttpMethod::to_wire(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub struct Info {
+  title : String
+  version : String
+  description : String?
+  extras : Array[(String, Node)]
+}
+
+pub struct LoadedSpec {
+  node : Node
+  doc : OpenApiDoc
+  diags : Diagnostics
+  resolver : Resolver
+}
+
+#derive(Eq, @debug.Debug)
+pub struct MediaType {
+  schema : RefOr[Schema]?
+  example : Node?
+  encoding : Array[(String, String)]
+  extras : Array[(String, Node)]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Mode {
+  Strict
+  Lenient
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Node {
+  Null
+  Bool(Bool)
+  Number(String)
+  Str(String)
+  Array(Array[Node])
+  Object(ObjectNode)
+}
+pub fn Node::as_array(Self) -> Array[Self]?
+pub fn Node::as_bool(Self) -> Bool?
+pub fn Node::as_double(Self) -> Double?
+pub fn Node::as_int32(Self) -> Int32?
+pub fn Node::as_int64(Self) -> Int64?
+pub fn Node::as_number_text(Self) -> String?
+pub fn Node::as_object(Self) -> ObjectNode?
+pub fn Node::as_str(Self) -> String?
+pub fn Node::as_uint64(Self) -> UInt64?
+pub fn Node::to_json(Self) -> @json.Json
+
+#derive(Eq, @debug.Debug)
+pub(all) struct OAuthFlow {
+  authorization_url : String?
+  token_url : String?
+  refresh_url : String?
+  scopes : Array[(String, String)]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct OAuthFlows {
+  implicit : OAuthFlow?
+  password : OAuthFlow?
+  client_credentials : OAuthFlow?
+  authorization_code : OAuthFlow?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ObjectNode {
+  entries : Array[(String, Node)]
+}
+pub fn ObjectNode::contains(Self, String) -> Bool
+pub fn ObjectNode::get(Self, String) -> Node?
+pub fn ObjectNode::keys(Self) -> Array[String]
+pub fn ObjectNode::length(Self) -> Int32
+pub fn ObjectNode::new() -> Self
+
+#derive(Eq, @debug.Debug)
+pub struct OpenApiDoc {
+  openapi : String
+  json_schema_dialect : String?
+  info : Info
+  servers : Array[Server]
+  paths : Array[(String, PathItem)]
+  webhooks : Array[(String, PathItem)]
+  components : Components?
+  security : Array[SecurityAlternative]
+  tags : Array[Tag]
+  extras : Array[(String, Node)]
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Operation {
+  operation_id : String
+  summary : String?
+  description : String?
+  tags : Array[String]
+  deprecated : Bool
+  servers : Array[Server]
+  parameters : Array[RefOr[Parameter]]
+  request_body : RefOr[RequestBody]?
+  responses : Responses
+  security : Array[SecurityAlternative]?
+  extras : Array[(String, Node)]
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Parameter {
+  name : String
+  location : ParameterLocation
+  required : Bool
+  deprecated : Bool
+  description : String?
+  style : (ParameterStyle, Bool)
+  schema : RefOr[Schema]?
+  content : Array[(String, MediaType)]
+  extras : Array[(String, Node)]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ParameterLocation {
+  Path
+  Query
+  Header
+  Cookie
+}
+pub fn ParameterLocation::of_str(String) -> Self?
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ParameterStyle {
+  Matrix
+  Label
+  Form
+  Simple
+  SpaceDelimited
+  PipeDelimited
+  DeepObject
+}
+pub fn ParameterStyle::of_str(String) -> Self?
+
+#derive(Eq, @debug.Debug)
+pub struct PathItem {
+  ref_ : String?
+  summary : String?
+  description : String?
+  servers : Array[Server]
+  operations : Array[(HttpMethod, Operation)]
+  parameters : Array[RefOr[Parameter]]
+  extras : Array[(String, Node)]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum RefOr[T] {
+  Ref(RefTarget)
+  Item(T)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RefTarget {
+  ref_ : String
+  summary : String?
+  description : String?
+  siblings : Array[(String, Node)]
+}
+
+#derive(Eq, @debug.Debug)
+pub struct RequestBody {
+  description : String?
+  required : Bool
+  content : Array[(String, MediaType)]
+  extras : Array[(String, Node)]
+}
+
+pub struct Resolver {
+  // private fields
+}
+pub fn Resolver::new(Node, Diagnostics) -> Self
+pub fn Resolver::resolve(Self, String) -> Node?
+pub fn Resolver::resolve_ref_chain(Self, String) -> Node?
+
+#derive(Eq, @debug.Debug)
+pub struct Response {
+  description : String
+  headers : Array[(String, RefOr[Header])]
+  content : Array[(String, MediaType)]
+  extras : Array[(String, Node)]
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Responses {
+  entries : Array[(StatusCode, RefOr[Response])]
+  extras : Array[(String, Node)]
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Schema {
+  type_ : String?
+  types : Array[String]
+  format : String?
+  title : String?
+  description : String?
+  enum_ : Array[Node]?
+  const_ : Node?
+  items : RefOr[Schema]?
+  properties : Array[(String, RefOr[Schema])]
+  required : Array[String]
+  additional_properties : AdditionalProperties?
+  all_of : Array[RefOr[Schema]]?
+  one_of : Array[RefOr[Schema]]?
+  any_of : Array[RefOr[Schema]]?
+  not : RefOr[Schema]?
+  nullable : Bool
+  read_only : Bool
+  write_only : Bool
+  constraints : SchemaConstraints
+  discriminator : Discriminator?
+  default : Node?
+  example : Node?
+  examples : Array[Node]
+  deprecated : Bool
+  extras : Array[(String, Node)]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SchemaConstraints {
+  minimum : String?
+  maximum : String?
+  exclusive_minimum : String?
+  exclusive_maximum : String?
+  multiple_of : String?
+  min_length : Int32?
+  max_length : Int32?
+  pattern : String?
+  min_items : Int32?
+  max_items : Int32?
+  unique_items : Bool
+  min_properties : Int32?
+  max_properties : Int32?
+}
+pub fn SchemaConstraints::empty() -> Self
+pub fn SchemaConstraints::is_empty(Self) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SecurityAlternative {
+  schemes : Array[SecurityRequirement]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SecurityRequirement {
+  scheme : String
+  scopes : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub struct SecurityScheme {
+  type_ : SecuritySchemeType
+  description : String?
+  extras : Array[(String, Node)]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SecuritySchemeType {
+  Http(scheme~ : String, bearer_format~ : String?)
+  ApiKey(location~ : ParameterLocation, name~ : String)
+  Oauth2(flows~ : OAuthFlows)
+  OpenIdConnect(url~ : String)
+  Other(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Server {
+  url : String
+  description : String?
+  variables : Array[(String, ServerVariable)]
+  extras : Array[(String, Node)]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ServerVariable {
+  default : String
+  enum_ : Array[String]
+  description : String?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Severity {
+  Error
+  Warning
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SourceIssue {
+  code : String
+  pointer : String
+  message : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum StatusCode {
+  Code(Int32)
+  Wildcard(String)
+  Default
+}
+pub fn StatusCode::of_key(String) -> Self?
+
+#derive(Eq, @debug.Debug)
+pub struct Tag {
+  name : String
+  description : String?
+  extras : Array[(String, Node)]
+}
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,294 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/moonbit_codegen/doc"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn enum_item(DocComment, EnumDecl) -> Item
+
+pub fn item(DocComment, Decl) -> Item
+
+pub fn item_with_attrs(DocComment, Array[Attribute], Decl) -> Item
+
+pub fn struct_item(DocComment, StructDecl) -> Item
+
+pub fn suberror_item(DocComment, SuberrorDecl) -> Item
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror CodegenError {
+  CodegenError(String)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct AbstractTypeDecl {
+  name : String
+  type_params : Array[String]
+  vis : Visibility
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct AliasDecl {
+  name : String
+  type_params : Array[String]
+  target : TypeExpr
+  vis : Visibility
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Attribute {
+  name : String
+  payload : String?
+}
+pub fn Attribute::bare(String) -> Self
+pub fn Attribute::derive_from(Array[String]) -> Self?
+pub fn Attribute::with_payload(String, String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Decl {
+  Struct(StructDecl)
+  Enum(EnumDecl)
+  Suberror(SuberrorDecl)
+  Newtype(NewtypeDecl)
+  AbstractType(AbstractTypeDecl)
+  Alias(AliasDecl)
+  Trait(TraitDecl)
+  Impl(ImplDecl)
+  Extend(ExtendDecl)
+  Fn(FnDecl)
+  Let(LetDecl)
+  Test(TestDecl)
+  Using(UsingDecl)
+  Raw(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub struct DocComment {
+  // private fields
+}
+pub fn DocComment::copy_lines(Self) -> Array[String]
+pub fn DocComment::empty() -> Self
+pub fn DocComment::is_empty(Self) -> Bool
+pub fn DocComment::new(Array[String]) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct EnumDecl {
+  name : String
+  type_params : Array[String]
+  vis : Visibility
+  variants : Array[EnumVariant]
+  derives : Array[String]
+  non_exhaustive : Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct EnumVariant {
+  name : String
+  payload : Array[(String?, TypeExpr)]
+  doc : DocComment
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ErrorSpec {
+  NoRaise
+  DefaultRaise
+  TypedRaise(TypeExpr)
+  ExplicitNoraise
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ExtendDecl {
+  vis : Visibility
+  type_name : TypeExpr
+  trait_ : TypeExpr
+  methods : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct FnDecl {
+  self_type : String?
+  name : String
+  type_params : Array[TypeParam]
+  params : Array[FnParam]
+  return_type : TypeExpr?
+  is_async : Bool
+  error : ErrorSpec
+  vis : Visibility
+  body : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct FnParam {
+  name : String
+  ty : TypeExpr?
+  kind : ParamKind
+}
+pub fn FnParam::defaulted(String, TypeExpr, String) -> Self
+pub fn FnParam::discard(TypeExpr) -> Self
+pub fn FnParam::labelled(String, TypeExpr) -> Self
+pub fn FnParam::optional(String, TypeExpr) -> Self
+pub fn FnParam::positional(String, TypeExpr) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ImplDecl {
+  vis : Visibility
+  type_params : Array[TypeParam]
+  method_type_params : Array[TypeParam]
+  self_type : TypeExpr
+  trait_ : TypeExpr
+  method_name : String
+  params : Array[FnParam]
+  return_type : TypeExpr?
+  error : ErrorSpec
+  body : String
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Item {
+  doc : DocComment
+  decl : Decl
+  // private fields
+}
+pub fn Item::copy_attrs(Self) -> Array[Attribute]
+pub fn Item::new(doc? : DocComment, attrs? : Array[Attribute], Decl) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct LetDecl {
+  name : String
+  ty : TypeExpr?
+  value : String
+  is_const : Bool
+  vis : Visibility
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct NewtypeDecl {
+  name : String
+  type_params : Array[String]
+  vis : Visibility
+  fields : Array[TypeExpr]
+  derives : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ParamKind {
+  Positional
+  DiscardPositional
+  Labelled
+  QuestionOptional
+  Default(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub struct SourceFile {
+  // private fields
+}
+pub fn SourceFile::copy_items(Self) -> Array[Item]
+pub fn SourceFile::header_lines(Self) -> Array[String]
+pub fn SourceFile::length(Self) -> Int32
+pub fn SourceFile::new() -> Self
+pub fn SourceFile::push(Self, Item) -> Unit
+pub fn SourceFile::with_header(Array[String]) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct StructDecl {
+  name : String
+  type_params : Array[String]
+  vis : Visibility
+  fields : Array[StructField]
+  derives : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct StructField {
+  name : String
+  ty : TypeExpr
+  mut_ : Bool
+  vis : Visibility
+  doc : DocComment
+  attrs : Array[Attribute]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SuberrorDecl {
+  name : String
+  vis : Visibility
+  variants : Array[EnumVariant]
+  derives : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TestDecl {
+  name : String?
+  is_async : Bool
+  body : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TraitDecl {
+  name : String
+  vis : Visibility
+  supers : Array[TypeExpr]
+  methods : Array[TraitMethod]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TraitMethod {
+  name : String
+  type_params : Array[TypeParam]
+  params : Array[FnParam]
+  return_type : TypeExpr?
+  is_async : Bool
+  error : ErrorSpec
+  has_default : Bool
+  attrs : Array[Attribute]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TypeExpr {
+  Name(String)
+  Qualified(pkg~ : String, name~ : String)
+  Applied(base~ : TypeExpr, args~ : Array[TypeExpr])
+  Option(TypeExpr)
+  Tuple(Array[TypeExpr])
+  Arrow(args~ : Array[TypeExpr], ret~ : TypeExpr, error~ : ErrorSpec, is_async~ : Bool)
+  Object(TypeExpr)
+  Raw(String)
+}
+pub fn TypeExpr::array(Self) -> Self
+pub fn TypeExpr::map(Self) -> Self
+pub fn TypeExpr::object(Self) -> Self
+pub fn TypeExpr::optional(Self) -> Self
+pub fn TypeExpr::qualified(String, String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TypeParam {
+  name : String
+  constraints : Array[TypeExpr]
+}
+pub fn TypeParam::bounded(String, Array[TypeExpr]) -> Self
+pub fn TypeParam::plain(String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct UsingDecl {
+  pkg : String
+  entries : Array[String]
+  vis : Visibility
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Visibility {
+  Private
+  Priv
+  Pub
+  PubAll
+  PubOpen
+  PubReadonly
+}
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,13 @@
+// OpenAPI parameter serialization, percent-encoding, URL joining, scalar
+// formatting, and RFC 7578/2046 multipart/form-data via `moonbitstack/moonmime`.
+// Pure / sans-IO (all targets).
+import {
+  "vigoo/openapi_client_runtime" @runtime,
+  "vigoo/openapi_client_runtime/json" @rjson,
+  "moonbitlang/core/debug",
+  "moonbitlang/core/encoding/percent",
+  "moonbitlang/core/json" @cjson,
+  "moonbitlang/x/time",
+  "moonbitstack/moonmime",
+  "moonbitstack/moonurl",
+}

@@ -1,0 +1,8 @@
+// Stable top-level library facade for `vigoo/openapi_to_moonbit` (plan 7.9).
+import {
+  "vigoo/openapi_to_moonbit/spec",
+  "vigoo/openapi_to_moonbit/ir",
+  "vigoo/openapi_to_moonbit/config",
+  "vigoo/openapi_to_moonbit/gen",
+  "vigoo/moonbit_codegen/doc",
+}

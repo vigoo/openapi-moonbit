@@ -1,0 +1,20 @@
+// Sans-IO streaming HTTP contract and decoders: `ByteStream`,
+// `StreamingTransport`, WHATWG Server-Sent Events (`SseStream`), NDJSON
+// (`NdjsonStream[T]`), and chunked binary (`BinaryStream`) (plan 7.7).
+// Compiles and runs across all targets (`native`, `js`, `wasm`, `wasm-gc`).
+import {
+  "vigoo/openapi_client_runtime" @runtime,
+  "vigoo/openapi_client_runtime/json" @rjson,
+  "moonbitlang/core/json" @cjson,
+}
+
+#cfg(any(target="native", target="js", target="wasm"))
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/debug",
+} for "test"
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/async" ],
+  targets: { "stream_test.mbt": [ "native", "js", "wasm" ] },
+)

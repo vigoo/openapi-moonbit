@@ -1,0 +1,33 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/moonbit_codegen/ast"
+
+import {
+  "moonbitlang/lexer/basic",
+  "moonbitlang/parser/syntax",
+  "vigoo/moonbit_codegen/doc",
+}
+
+// Values
+pub fn dummy_loc() -> @basic.Location
+
+pub fn file_to_impls(@doc.SourceFile) -> Array[@syntax.Impl] raise @doc.CodegenError
+
+pub fn item_to_impl(@doc.Item) -> @syntax.Impl raise @doc.CodegenError
+
+pub fn parse_body_expr(String) -> @syntax.Expr raise @doc.CodegenError
+
+pub fn parse_expr(String) -> @syntax.Expr raise @doc.CodegenError
+
+pub fn parse_source(String) -> Array[@syntax.Impl] raise @doc.CodegenError
+
+pub fn parse_source_normalized(String) -> Array[@syntax.Impl] raise @doc.CodegenError
+
+pub fn parse_type(String) -> @syntax.Type raise @doc.CodegenError
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,26 @@
+// Reusable CLI library (`args`, filesystem I/O, optional `moonfmt` formatting,
+// and `generate`/`check`/`inspect` runner).
+import {
+  "vigoo/openapi_to_moonbit/spec",
+  "vigoo/openapi_to_moonbit/ir",
+  "vigoo/openapi_to_moonbit/config",
+  "vigoo/openapi_to_moonbit/gen",
+  "vigoo/moonbit_codegen/doc",
+  "moonbitlang/core/argparse",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/semaphore",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/path",
+  "moonbitlang/x/fs",
+}
+
+options(
+  "allow-experimental-packages": [
+    "moonbitlang/core/async",
+    "moonbitlang/core/async/process",
+    "moonbitlang/core/async/semaphore",
+  ],
+)
+
+supported_targets = "native"

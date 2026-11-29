@@ -1,0 +1,359 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/openapi_to_moonbit/ir"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "vigoo/openapi_to_moonbit/spec",
+}
+
+// Values
+pub fn build_ir(@spec.LoadedSpec, options? : IrOptions) -> IrModel raise @spec.SpecError
+
+pub fn diff_ir(IrModel, IrModel) -> ApiDiff
+
+pub fn field_type_to_text(FieldType) -> String
+
+pub fn group_for(Array[String], Map[String, Int32], global_tags? : Array[String]) -> String
+
+pub fn op_to_text(OpIR) -> String
+
+pub fn type_def_to_text(TypeDef) -> String
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct AliasDef {
+  name : String
+  target : FieldType
+  docs : Array[String]
+  example : @spec.Node?
+  deprecated : Bool
+  source : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ApiChange {
+  severity : ChangeSeverity
+  kind : String
+  target : String
+  message : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ApiDiff {
+  changes : Array[ApiChange]
+}
+pub fn ApiDiff::breaking(Self) -> Array[ApiChange]
+pub fn ApiDiff::has_breaking(Self) -> Bool
+pub fn ApiDiff::is_empty(Self) -> Bool
+pub fn ApiDiff::non_breaking(Self) -> Array[ApiChange]
+pub fn ApiDiff::render_text(Self) -> String
+pub fn ApiDiff::to_json(Self) -> @json.Json
+
+#derive(Eq, @debug.Debug)
+pub(all) enum BodyIR {
+  Json(FieldType, content_type~ : String, required~ : Bool, docs~ : Array[String])
+  Multipart(Array[MultipartPartIR], required~ : Bool, docs~ : Array[String])
+  FormUrlEncoded(Array[MultipartPartIR], required~ : Bool, docs~ : Array[String])
+  Text(content_type~ : String, required~ : Bool, docs~ : Array[String])
+  Binary(content_type~ : String, required~ : Bool, docs~ : Array[String])
+  NoBody
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ChangeSeverity {
+  Breaking
+  NonBreaking
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct FieldIR {
+  name : String
+  wire : String
+  type_ : FieldType
+  presence : Presence
+  default : @spec.Node?
+  example : @spec.Node?
+  deprecated : Bool
+  read_only : Bool
+  write_only : Bool
+  constraints : @spec.SchemaConstraints
+  docs : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FieldType {
+  Prim(Prim)
+  Named(String)
+  List(FieldType)
+  MapTo(FieldType)
+  Optional(FieldType)
+  JsonValue
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct HeaderIR {
+  wire : String
+  name : String
+  type_ : FieldType
+  style : @spec.ParameterStyle
+  explode : Bool
+  required : Bool
+  deprecated : Bool
+  docs : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct InfoIR {
+  title : String
+  version : String
+  description : String?
+}
+
+pub(all) struct IrHooks {
+  map_def : ((TypeDef) -> TypeDef?)?
+  map_field : ((String, FieldIR) -> FieldIR?)?
+  map_operation : ((OpIR) -> OpIR?)?
+}
+pub fn IrHooks::empty() -> Self
+
+pub struct IrModel {
+  // private fields
+}
+pub fn IrModel::accounting(Self) -> Array[(String, String)]
+pub fn IrModel::component_name(Self, String) -> String?
+pub fn IrModel::def(Self, String) -> TypeDef?
+pub fn IrModel::defs(Self) -> Array[TypeDef]
+pub fn IrModel::diags(Self) -> @spec.Diagnostics
+pub fn IrModel::groups(Self) -> Array[(String, Array[String])]
+pub fn IrModel::info(Self) -> InfoIR
+pub fn IrModel::operations(Self) -> Array[OpIR]
+pub fn IrModel::security_schemes(Self) -> Array[SecuritySchemeIR]
+pub fn IrModel::servers(Self) -> Array[ServerIR]
+pub fn IrModel::summary(Self) -> String
+pub fn IrModel::tags(Self) -> Array[TagIR]
+pub fn IrModel::transform(Self, IrHooks) -> Self
+pub fn[V : IrVisitor] IrModel::walk(Self, V) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub(all) struct IrOptions {
+  open_string_enums : Bool
+  open_tagged_unions : Bool
+  global_tags : Array[String]
+}
+pub fn IrOptions::default() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct MultipartPartIR {
+  wire : String
+  name : String
+  type_ : FieldType
+  required : Bool
+  is_binary : Bool
+  content_type : String?
+  docs : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct OpIR {
+  operation_id : String
+  method_name : String
+  http_method : @spec.HttpMethod
+  path : String
+  group : String
+  tags : Array[String]
+  summary : String?
+  description : String?
+  deprecated : Bool
+  params : Array[ParamIR]
+  body : BodyIR
+  responses : Array[ResponseIR]
+  security : Array[@spec.SecurityAlternative]
+  servers : Array[ServerIR]
+  docs : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ParamIR {
+  wire : String
+  name : String
+  location : @spec.ParameterLocation
+  style : @spec.ParameterStyle
+  explode : Bool
+  type_ : FieldType
+  presence : Presence
+  default : @spec.Node?
+  deprecated : Bool
+  constraints : @spec.SchemaConstraints
+  docs : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Presence {
+  Required
+  RequiredNullable
+  Optional
+  OptionalNullable
+}
+pub fn Presence::allows_null(Self) -> Bool
+pub fn Presence::is_optional(Self) -> Bool
+pub fn Presence::is_required(Self) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Prim {
+  Str(String)
+  Int(String)
+  Num(String)
+  Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RecordDef {
+  name : String
+  fields : Array[FieldIR]
+  docs : Array[String]
+  example : @spec.Node?
+  deprecated : Bool
+  source : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ResponseBodyKind {
+  Empty
+  Json(FieldType)
+  Binary
+  Text
+  Stream(StreamKind)
+  Other(FieldType?)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ResponseIR {
+  status : @spec.StatusCode
+  content_type : String
+  body_kind : ResponseBodyKind
+  type_ : FieldType?
+  headers : Array[HeaderIR]
+  docs : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SecuritySchemeIR {
+  name : String
+  type_ : @spec.SecuritySchemeType
+  description : String?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ServerIR {
+  url : String
+  description : String?
+  variables : Array[ServerVariableIR]
+}
+pub fn ServerIR::default_url(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ServerVariableIR {
+  name : String
+  default : String
+  enum_ : Array[String]
+  description : String?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum StreamKind {
+  Sse
+  Ndjson(FieldType)
+  Binary
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct StringEnumDef {
+  name : String
+  variants : Array[StringEnumVariant]
+  open : Bool
+  unknown_variant : String?
+  docs : Array[String]
+  example : @spec.Node?
+  deprecated : Bool
+  source : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct StringEnumVariant {
+  name : String
+  wire : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TagIR {
+  name : String
+  description : String?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TaggedEnumDef {
+  name : String
+  tag_property : String
+  variants : Array[VariantIR]
+  open : Bool
+  unknown_variant : String?
+  docs : Array[String]
+  example : @spec.Node?
+  deprecated : Bool
+  source : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TypeDef {
+  Record(RecordDef)
+  TaggedEnum(TaggedEnumDef)
+  StringEnum(StringEnumDef)
+  UntaggedEnum(UntaggedEnumDef)
+  Alias(AliasDef)
+}
+pub fn TypeDef::name(Self) -> String
+pub fn TypeDef::source(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct UntaggedEnumDef {
+  name : String
+  variants : Array[UntaggedVariantIR]
+  docs : Array[String]
+  example : @spec.Node?
+  deprecated : Bool
+  source : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct UntaggedVariantIR {
+  name : String
+  type_ : FieldType
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct VariantIR {
+  name : String
+  wire_tag : String
+  payload : VariantPayload
+  docs : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum VariantPayload {
+  Unit
+  NewType(FieldType)
+  Fields(Array[FieldIR])
+}
+
+// Type aliases
+
+// Traits
+pub(open) trait IrVisitor {
+  fn visit_type(Self, TypeDef) -> Unit = _
+  fn visit_field(Self, String, FieldIR) -> Unit = _
+  fn visit_operation(Self, OpIR) -> Unit = _
+  fn visit_param(Self, String, ParamIR) -> Unit = _
+}

@@ -1,0 +1,11 @@
+// Byte-exact golden fixtures for rendered output, parsed back via `@ast` and
+// checked against the `moonfmt` binary via scripts/golden_check.sh. Native
+// only: it writes files. All imports are test-only; the package has no main code.
+import {
+  "vigoo/moonbit_codegen/ast",
+  "vigoo/moonbit_codegen/doc",
+  "vigoo/moonbit_codegen/fmt",
+  "moonbitlang/x/fs",
+} for "test"
+
+supported_targets = "native"

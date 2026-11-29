@@ -1,0 +1,17 @@
+// Blocking `wasi:http` adapter (plan 4.7, Spike C decision).
+// Pure MoonBit adapter over a pluggable `WasiOutgoingHandler` trait so wasip2
+// guests can bind their generated `wit-bindgen` `wasi:http/outgoing-handler`
+// without conflicting FFI imports, while remaining testable on all targets.
+import {
+  "vigoo/openapi_client_runtime" @runtime,
+}
+
+#cfg(any(target="native", target="js", target="wasm"))
+import {
+  "moonbitlang/core/async",
+} for "test"
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/async" ],
+  targets: { "wasi_http_async_test.mbt": [ "native", "js", "wasm" ] },
+)

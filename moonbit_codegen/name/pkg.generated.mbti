@@ -1,0 +1,44 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/moonbit_codegen/name"
+
+// Values
+pub fn ensure_valid_ident(String) -> String
+
+pub fn ensure_valid_type_ident(String) -> String
+
+pub fn escape_keyword(String) -> String
+
+pub fn ident_pascal(String) -> String
+
+pub fn ident_snake(String) -> String
+
+pub fn is_keyword(String) -> Bool
+
+pub fn sanitize(String) -> String
+
+pub fn split_words(String) -> Array[String]
+
+pub fn to_camel(String) -> String
+
+pub fn to_kebab(String) -> String
+
+pub fn to_pascal(String) -> String
+
+pub fn to_snake(String) -> String
+
+// Errors
+
+// Types and methods
+pub struct Namer {
+  // private fields
+}
+pub fn Namer::is_taken(Self, String) -> Bool
+pub fn Namer::new() -> Self
+pub fn Namer::reserve(Self, String) -> Unit
+pub fn Namer::reserve_builtin_types(Self) -> Unit
+pub fn Namer::unique(Self, String) -> String
+pub fn Namer::unique_type(Self, String) -> String
+
+// Type aliases
+
+// Traits

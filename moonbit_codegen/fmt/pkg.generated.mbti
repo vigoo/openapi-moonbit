@@ -1,0 +1,24 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/moonbit_codegen/fmt"
+
+import {
+  "moonbitlang/parser/syntax",
+  "vigoo/moonbit_codegen/doc",
+}
+
+// Values
+pub fn format_source(String) -> String raise @doc.CodegenError
+
+pub fn is_formatted(String) -> Bool
+
+pub fn render_file(@doc.SourceFile) -> String raise @doc.CodegenError
+
+pub fn render_impls(Array[@syntax.Impl]) -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

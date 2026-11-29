@@ -1,0 +1,79 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/openapi_client_runtime/transport/wasi_http"
+
+import {
+  "moonbitlang/core/debug",
+  "vigoo/openapi_client_runtime",
+}
+
+// Values
+pub fn parse_wasi_method(String) -> WasiMethod raise @openapi_client_runtime.TransportError
+
+pub fn parse_wasi_url(String) -> (WasiScheme, String, String) raise @openapi_client_runtime.TransportError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror WasiHttpError {
+  InvalidUrl(String)
+  Network(String)
+  Protocol(String)
+  Timeout
+  Cancelled
+}
+
+// Types and methods
+pub struct WasiHttpTransport[H] {
+  // private fields
+}
+pub fn[H] WasiHttpTransport::new(H, default_headers? : @openapi_client_runtime.Headers, connect_timeout_ms? : UInt64, first_byte_timeout_ms? : UInt64, between_bytes_timeout_ms? : UInt64) -> Self[H]
+pub async fn[H : WasiOutgoingHandler] WasiHttpTransport::send(Self[H], @openapi_client_runtime.Request) -> @openapi_client_runtime.Response raise @openapi_client_runtime.TransportError
+pub fn[H : WasiOutgoingHandler] WasiHttpTransport::send_sync(Self[H], @openapi_client_runtime.Request) -> @openapi_client_runtime.Response raise @openapi_client_runtime.TransportError
+pub impl[H : WasiOutgoingHandler] @openapi_client_runtime.Transport for WasiHttpTransport[H]
+
+#derive(Eq, @debug.Debug)
+pub(all) enum WasiMethod {
+  Get
+  Head
+  Post
+  Put
+  Delete
+  Connect
+  Options
+  Trace
+  Patch
+  Other(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct WasiRequest {
+  http_method : WasiMethod
+  scheme : WasiScheme
+  authority : String
+  path_with_query : String
+  headers : Array[(String, Bytes)]
+  body : Bytes?
+  connect_timeout_ns : UInt64?
+  first_byte_timeout_ns : UInt64?
+  between_bytes_timeout_ns : UInt64?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct WasiResponse {
+  status : UInt16
+  headers : Array[(String, Bytes)]
+  body : Bytes
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum WasiScheme {
+  Http
+  Https
+  Other(String)
+}
+
+// Type aliases
+
+// Traits
+pub(open) trait WasiOutgoingHandler {
+  fn handle(Self, WasiRequest) -> WasiResponse raise WasiHttpError
+}

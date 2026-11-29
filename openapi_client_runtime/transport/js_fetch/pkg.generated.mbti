@@ -1,0 +1,22 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/openapi_client_runtime/transport/js_fetch"
+
+import {
+  "vigoo/openapi_client_runtime",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct JsFetchTransport {
+  // private fields
+}
+pub fn JsFetchTransport::new(default_headers? : @openapi_client_runtime.Headers, credentials? : String, redirect? : String, timeout_ms? : Int32) -> Self
+pub async fn JsFetchTransport::send(Self, @openapi_client_runtime.Request) -> @openapi_client_runtime.Response raise @openapi_client_runtime.TransportError
+pub impl @openapi_client_runtime.Transport for JsFetchTransport
+
+// Type aliases
+
+// Traits

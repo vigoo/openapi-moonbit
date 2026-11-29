@@ -1,0 +1,6 @@
+// YAML/CLI generator configuration model (plan 5.7). Pure / all targets.
+import {
+  "vigoo/moonbit_codegen/name",
+  "vigoo/openapi_to_moonbit/spec",
+  "vigoo/openapi_to_moonbit/ir",
+}

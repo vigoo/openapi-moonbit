@@ -1,0 +1,143 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/openapi_client_runtime"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn eq_ascii_ignore_case(String, String) -> Bool
+
+pub fn is_hop_by_hop_or_framing_header(String) -> Bool
+
+pub fn is_idempotent_method(String) -> Bool
+
+pub fn is_valid_authority(String, allow_userinfo? : Bool) -> Bool
+
+pub fn is_valid_header_value(String) -> Bool
+
+pub fn is_valid_http_token(String) -> Bool
+
+pub fn parse_retry_after_ms(String) -> Int32?
+
+pub fn split_absolute_url(String) -> (String, String, String, Bool)?
+
+pub fn utf8_decode(Bytes) -> String
+
+pub fn utf8_decode_strict(Bytes) -> String raise @utf8.Malformed
+
+pub fn utf8_encode(String) -> Bytes
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror TransportError {
+  Network(String)
+  InvalidUrl(String)
+  Protocol(String)
+  Timeout
+  Cancelled
+}
+
+// Types and methods
+pub struct Headers {
+  // private fields
+}
+pub fn Headers::append(Self, String, String) -> Unit
+pub fn Headers::contains(Self, String) -> Bool
+pub fn Headers::copy(Self) -> Self
+pub fn Headers::entries(Self) -> Array[(String, String)]
+pub fn Headers::get(Self, String) -> String?
+pub fn Headers::get_all(Self, String) -> Array[String]
+pub fn Headers::is_empty(Self) -> Bool
+pub fn Headers::length(Self) -> Int32
+pub fn Headers::new() -> Self
+pub fn Headers::of(Array[(String, String)]) -> Self
+pub fn Headers::remove(Self, String) -> Unit
+pub fn Headers::set(Self, String, String) -> Unit
+pub impl Eq for Headers
+pub impl @debug.Debug for Headers
+
+pub struct MiddlewareTransport[T] {
+  // private fields
+}
+pub fn[T] MiddlewareTransport::inner(Self[T]) -> T
+pub fn[T] MiddlewareTransport::middlewares(Self[T]) -> Array[&Middleware]
+pub fn[T] MiddlewareTransport::new(T, Array[&Middleware]) -> Self[T]
+pub async fn[T : Transport] MiddlewareTransport::send(Self[T], Request) -> Response raise TransportError
+pub fn[T] MiddlewareTransport::with_middleware(Self[T], &Middleware) -> Self[T]
+pub impl[T : Transport] Transport for MiddlewareTransport[T]
+
+#derive(Eq, @debug.Debug)
+pub struct Request {
+  http_method : String
+  url : String
+  headers : Headers
+  mut body : Bytes?
+}
+pub fn Request::body(Self) -> Bytes?
+pub fn Request::clone(Self) -> Self
+pub fn Request::headers(Self) -> Headers
+pub fn Request::http_method(Self) -> String
+pub fn Request::new(http_method~ : String, url~ : String) -> Self
+pub fn Request::url(Self) -> String
+pub fn Request::with_body(Self, content_type~ : String, body~ : Bytes) -> Self
+pub fn Request::with_header(Self, String, String) -> Self
+pub fn Request::with_json_body(Self, @json.Json) -> Self
+pub fn Request::with_raw_body(Self, Bytes) -> Self
+
+#derive(Eq, @debug.Debug)
+pub struct Response {
+  // private fields
+}
+pub fn Response::body(Self) -> Bytes
+pub fn Response::headers(Self) -> Headers
+pub fn Response::json(Self) -> @json.Json raise
+pub fn Response::new(status~ : Int32, headers~ : Headers, body~ : Bytes) -> Self
+pub fn Response::status(Self) -> Int32
+pub fn Response::text(Self) -> String
+pub fn Response::text_strict(Self) -> String raise @utf8.Malformed
+
+pub struct RetryMiddleware {
+  // private fields
+}
+pub async fn RetryMiddleware::handle(Self, Request, async (Request) -> Response raise TransportError) -> Response raise TransportError
+pub fn RetryMiddleware::new(policy? : RetryPolicy, sleep_ms~ : async (Int32) -> Unit, jitter? : (Int32) -> Int32) -> Self
+pub impl Middleware for RetryMiddleware
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RetryPolicy {
+  max_retries : Int32
+  base_delay_ms : Int32
+  max_delay_ms : Int32
+  retry_statuses : Array[Int32]
+  retry_network_errors : Bool
+  retry_timeouts : Bool
+  retry_non_idempotent : Bool
+  respect_retry_after : Bool
+}
+pub fn RetryPolicy::compute_delay_ms(Self, Int32, String?, ((Int32) -> Int32)?) -> Int32
+pub fn RetryPolicy::default() -> Self
+
+pub struct RetryTransport[T] {
+  // private fields
+}
+pub fn[T] RetryTransport::inner(Self[T]) -> T
+pub fn[T] RetryTransport::jitter(Self[T]) -> ((Int32) -> Int32)?
+pub fn[T] RetryTransport::new(T, policy? : RetryPolicy, sleep_ms~ : async (Int32) -> Unit, jitter? : (Int32) -> Int32) -> Self[T]
+pub fn[T] RetryTransport::policy(Self[T]) -> RetryPolicy
+pub async fn[T : Transport] RetryTransport::send(Self[T], Request) -> Response raise TransportError
+pub fn[T] RetryTransport::sleep_ms(Self[T]) -> async (Int32) -> Unit
+pub impl[T : Transport] Transport for RetryTransport[T]
+
+// Type aliases
+
+// Traits
+pub(open) trait Middleware {
+  async fn handle(Self, Request, async (Request) -> Response raise TransportError) -> Response raise TransportError
+}
+
+pub(open) trait Transport {
+  async fn send(Self, Request) -> Response raise TransportError
+}

@@ -1,0 +1,10 @@
+// Rendering and formatting: doc model -> canonical MoonBit source.
+import {
+  "moonbitlang/parser/syntax",
+  "vigoo/moonbit_codegen/doc",
+  "vigoo/moonbit_codegen/ast",
+  "moonbitlang/parser/fmt" @moonfmt,
+  "moonbitlang/lexer",
+  "moonbitlang/lexer/tokens",
+  "moonbitlang/core/list",
+}

@@ -1,0 +1,57 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/openapi_to_moonbit/config"
+
+import {
+  "moonbitlang/core/debug",
+  "vigoo/openapi_to_moonbit/ir",
+}
+
+// Values
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror ConfigError {
+  InvalidYaml(String)
+  InvalidField(field~ : String, message~ : String)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct GeneratorConfig {
+  module_name : String
+  module_version : String
+  description : String?
+  repository : String?
+  license : String
+  keywords : Array[String]
+  default_base_url : String?
+  runtime_package : String
+  x_package : String
+  client_name : String
+  error_name : String
+  open_string_enums : Bool
+  open_tagged_unions : Bool
+  tri_state : Bool
+  format_overrides : Map[String, String]
+  ignored_paths : Array[String]
+  global_tags : Array[String]
+  type_renames : Map[String, String]
+  operation_renames : Map[String, String]
+  license_header : Array[String]
+  model_split_threshold : Int32
+  emit_tests : Bool
+  emit_validators : Bool
+  emit_typed_errors : Bool
+}
+pub fn GeneratorConfig::default(module_name? : String) -> Self
+pub fn GeneratorConfig::format_override(Self, String) -> String?
+pub fn GeneratorConfig::from_yaml(String) -> Self raise ConfigError
+pub fn GeneratorConfig::is_path_ignored(Self, String) -> Bool
+pub fn GeneratorConfig::resolve_operation_name(Self, String, String) -> String
+pub fn GeneratorConfig::resolve_type_name(Self, String) -> String
+pub fn GeneratorConfig::to_ir_options(Self) -> @ir.IrOptions
+pub fn GeneratorConfig::validate(Self) -> Unit raise ConfigError
+
+// Type aliases
+
+// Traits

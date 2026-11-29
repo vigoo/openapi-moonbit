@@ -1,0 +1,15 @@
+// Thin executable entrypoint for `openapi-moonbit`.
+import {
+  "vigoo/openapi_to_moonbit/cli",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+}
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/async/stdio" ],
+)
+
+supported_targets = "native"
+
+pkgtype(kind: "executable")

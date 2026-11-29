@@ -1,0 +1,12 @@
+// AST builders over moonbitlang/parser: converts the backend-neutral `doc`
+// model into syntax nodes. isolated here so parser-version churn stays inside
+// this package.
+import {
+  "moonbitlang/parser",
+  "vigoo/moonbit_codegen/doc",
+  "vigoo/moonbit_codegen/name",
+  "moonbitlang/parser/syntax",
+  "moonbitlang/parser/attribute",
+  "moonbitlang/lexer/basic",
+  "moonbitlang/core/list",
+}

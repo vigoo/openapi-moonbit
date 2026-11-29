@@ -1,0 +1,62 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/openapi_client_runtime/oauth2"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "vigoo/openapi_client_runtime",
+}
+
+// Values
+pub fn build_authorization_url(authorization_url~ : String, client_id~ : String, response_type? : String, redirect_uri? : String, scopes? : Array[String], state? : String, pkce? : PkceChallenge) -> String
+
+pub async fn[T : @openapi_client_runtime.Transport] exchange_authorization_code(T, token_url~ : String, client_id~ : String, code~ : String, redirect_uri? : String, client_secret? : String, code_verifier? : String, use_basic_auth? : Bool) -> TokenResponse raise OAuth2Error
+
+pub fn is_valid_pkce_verifier(String) -> Bool
+
+pub fn pkce_plain(String) -> PkceChallenge
+
+pub fn pkce_s256_from_verifier(String) -> PkceChallenge
+
+pub fn pkce_s256_validated(String) -> PkceChallenge raise OAuth2Error
+
+pub async fn[T : @openapi_client_runtime.Transport] refresh_access_token(T, token_url~ : String, refresh_token~ : String, client_id? : String, client_secret? : String, scopes? : Array[String], use_basic_auth? : Bool) -> TokenResponse raise OAuth2Error
+
+pub async fn[T : @openapi_client_runtime.Transport] request_client_credentials(T, token_url~ : String, client_id~ : String, client_secret~ : String, scopes? : Array[String], use_basic_auth? : Bool) -> TokenResponse raise OAuth2Error
+
+pub async fn[T : @openapi_client_runtime.Transport] request_password_token(T, token_url~ : String, username~ : String, password~ : String, client_id? : String, client_secret? : String, scopes? : Array[String], use_basic_auth? : Bool) -> TokenResponse raise OAuth2Error
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror OAuth2Error {
+  Transport(@openapi_client_runtime.TransportError)
+  TokenEndpoint(status~ : Int32, error~ : String, description~ : String, body~ : String)
+  Decode(String)
+  InvalidConfig(String)
+}
+
+// Types and methods
+#derive(Eq)
+pub(all) struct PkceChallenge {
+  code_verifier : String
+  code_challenge : String
+  code_challenge_method : String
+}
+pub impl @debug.Debug for PkceChallenge
+
+#derive(Eq)
+pub(all) struct TokenResponse {
+  access_token : String
+  token_type : String
+  expires_in : Int64?
+  refresh_token : String?
+  scope : String?
+}
+pub fn TokenResponse::to_json(Self) -> @json.Json
+pub impl @debug.Debug for TokenResponse
+pub impl @json.FromJson for TokenResponse
+pub impl @json.ToJson for TokenResponse
+
+// Type aliases
+
+// Traits

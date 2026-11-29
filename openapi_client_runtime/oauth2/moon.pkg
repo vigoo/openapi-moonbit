@@ -1,0 +1,22 @@
+// OAuth 2.0 (RFC 6749) and PKCE (RFC 7636) runtime helpers over
+// `@runtime.Transport` (plan 7.3). Compiles and runs across all targets
+// (`native`, `js`, `wasm`, `wasm-gc`).
+import {
+  "vigoo/openapi_client_runtime" @runtime,
+  "vigoo/openapi_client_runtime/encoding",
+  "vigoo/openapi_client_runtime/json" @rjson,
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json" @cjson,
+  "moonbitlang/x/crypto",
+}
+
+#cfg(any(target="native", target="js", target="wasm"))
+import {
+  "vigoo/openapi_client_runtime/testing",
+  "moonbitlang/core/async",
+} for "test"
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/async" ],
+  targets: { "oauth2_test.mbt": [ "native", "js", "wasm" ] },
+)

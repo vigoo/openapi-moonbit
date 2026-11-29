@@ -1,0 +1,27 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/openapi_client_runtime/transport/core_async"
+
+import {
+  "moonbitlang/core/async/http",
+  "vigoo/openapi_client_runtime",
+  "vigoo/openapi_client_runtime/stream",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct CoreAsyncTransport {
+  // private fields
+}
+pub fn CoreAsyncTransport::close(Self) -> Unit
+pub fn CoreAsyncTransport::new(default_headers? : @openapi_client_runtime.Headers, proxy? : @http.Proxy, timeout_ms? : Int32) -> Self
+pub async fn CoreAsyncTransport::send(Self, @openapi_client_runtime.Request) -> @openapi_client_runtime.Response raise @openapi_client_runtime.TransportError
+pub async fn CoreAsyncTransport::send_stream(Self, @openapi_client_runtime.Request) -> @stream.StreamingResponse raise @openapi_client_runtime.TransportError
+pub impl @openapi_client_runtime.Transport for CoreAsyncTransport
+pub impl @stream.StreamingTransport for CoreAsyncTransport
+
+// Type aliases
+
+// Traits

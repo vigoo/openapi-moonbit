@@ -1,0 +1,38 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/openapi_to_moonbit/gen"
+
+import {
+  "moonbitlang/core/debug",
+  "vigoo/moonbit_codegen/doc",
+  "vigoo/openapi_to_moonbit/config",
+  "vigoo/openapi_to_moonbit/ir",
+}
+
+// Values
+pub fn compute_spec_hash(String) -> String
+
+pub fn generate(String, @ir.IrModel, @config.GeneratorConfig) -> GeneratedProject raise @doc.CodegenError
+
+pub fn generate_with_hooks(String, @ir.IrModel, @config.GeneratorConfig, post_process? : (Array[GeneratedFile]) -> Array[GeneratedFile]) -> GeneratedProject raise @doc.CodegenError
+
+pub fn inspect_report(@ir.IrModel, @config.GeneratorConfig) -> String
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct GeneratedFile {
+  path : String
+  content : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct GeneratedProject {
+  files : Array[GeneratedFile]
+  manifest : Array[String]
+  spec_hash : String
+}
+
+// Type aliases
+
+// Traits

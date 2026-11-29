@@ -1,0 +1,14 @@
+// Pure, deterministic OpenAPI -> MoonBit client code generator (plan 5.1-5.6, 5.9).
+// Compiles and runs across all targets (`native`, `js`, `wasm`, `wasm-gc`).
+import {
+  "vigoo/openapi_to_moonbit/spec",
+  "vigoo/openapi_to_moonbit/ir",
+  "vigoo/openapi_to_moonbit/config",
+  "vigoo/moonbit_codegen/name",
+  "vigoo/moonbit_codegen/doc",
+  "vigoo/moonbit_codegen/fmt",
+  "vigoo/moonbit_codegen/project",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/json" @cjson,
+  "moonbitlang/x/crypto",
+}

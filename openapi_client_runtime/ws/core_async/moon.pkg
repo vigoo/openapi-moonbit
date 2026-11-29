@@ -1,0 +1,26 @@
+// Concrete WebSocket dialer over `moonbitlang/core/async/websocket` (plan 4.8).
+// Supports `native` and `wasm` (matching `core/async/websocket`'s targets).
+import {
+  "vigoo/openapi_client_runtime" @runtime,
+  "vigoo/openapi_client_runtime/ws",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/http",
+  "moonbitlang/core/async/websocket",
+}
+
+#cfg(target="native")
+import {
+  "moonbitlang/core/async/socket",
+  "moonbitlang/core/debug",
+} for "test"
+
+options(
+  "allow-experimental-packages": [
+    "moonbitlang/core/async",
+    "moonbitlang/core/async/http",
+    "moonbitlang/core/async/socket",
+    "moonbitlang/core/async/websocket",
+  ],
+  supported_targets: "native+wasm",
+  targets: { "core_async_ws_live_test.mbt": [ "native" ] },
+)

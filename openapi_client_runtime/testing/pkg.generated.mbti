@@ -1,0 +1,76 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/openapi_client_runtime/testing"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "vigoo/openapi_client_runtime",
+  "vigoo/openapi_client_runtime/stream",
+  "vigoo/openapi_client_runtime/ws",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct MockTransport {
+  // private fields
+}
+pub fn MockTransport::clear(Self) -> Unit
+pub fn MockTransport::last_request(Self) -> @openapi_client_runtime.Request?
+pub fn MockTransport::new() -> Self
+pub fn MockTransport::push_error(Self, @openapi_client_runtime.TransportError) -> Self
+pub fn MockTransport::push_json(Self, status? : Int32, json~ : @json.Json, headers? : Array[(String, String)]) -> Self
+pub fn MockTransport::push_response(Self, @openapi_client_runtime.Response) -> Self
+pub fn MockTransport::push_stream(Self, status? : Int32, headers? : Array[(String, String)], chunks~ : Array[Bytes]) -> Self
+pub fn MockTransport::remaining(Self) -> Int32
+pub fn MockTransport::request_count(Self) -> Int32
+pub fn MockTransport::requests(Self) -> Array[@openapi_client_runtime.Request]
+pub async fn MockTransport::send(Self, @openapi_client_runtime.Request) -> @openapi_client_runtime.Response raise @openapi_client_runtime.TransportError
+pub async fn MockTransport::send_stream(Self, @openapi_client_runtime.Request) -> @stream.StreamingResponse raise @openapi_client_runtime.TransportError
+pub fn MockTransport::with_handler((@openapi_client_runtime.Request) -> @openapi_client_runtime.Response raise @openapi_client_runtime.TransportError) -> Self
+pub impl @openapi_client_runtime.Transport for MockTransport
+pub impl @stream.StreamingTransport for MockTransport
+
+pub struct MockWsConn {
+  // private fields
+}
+pub async fn MockWsConn::close(Self, code~ : UInt16, reason~ : String) -> Unit raise @ws.WsError
+pub fn MockWsConn::close_calls(Self) -> Array[(UInt16, String)]
+pub fn MockWsConn::is_closed(Self) -> Bool
+pub fn MockWsConn::new(incoming? : Array[@ws.WsMessage]) -> Self
+pub fn MockWsConn::push_incoming(Self, @ws.WsMessage) -> Self
+pub fn MockWsConn::push_recv_error(Self, @ws.WsError) -> Self
+pub fn MockWsConn::push_send_error(Self, @ws.WsError) -> Self
+pub async fn MockWsConn::recv(Self) -> @ws.WsMessage? raise @ws.WsError
+pub async fn MockWsConn::send(Self, @ws.WsMessage) -> Unit raise @ws.WsError
+pub fn MockWsConn::sent(Self) -> Array[@ws.WsMessage]
+pub impl @ws.WsConn for MockWsConn
+
+pub struct MockWsDialer {
+  // private fields
+}
+pub fn MockWsDialer::clear(Self) -> Unit
+pub async fn MockWsDialer::dial(Self, url~ : String, headers~ : @openapi_client_runtime.Headers, protocols~ : Array[String]) -> &@ws.WsConn raise @ws.WsError
+pub fn MockWsDialer::dial_count(Self) -> Int32
+pub fn MockWsDialer::dials(Self) -> Array[RecordedWsDial]
+pub fn MockWsDialer::last_dial(Self) -> RecordedWsDial?
+pub fn MockWsDialer::new() -> Self
+pub fn MockWsDialer::push_conn(Self, MockWsConn) -> Self
+pub fn MockWsDialer::push_error(Self, @ws.WsError) -> Self
+pub fn MockWsDialer::push_messages(Self, Array[@ws.WsMessage]) -> Self
+pub fn MockWsDialer::remaining(Self) -> Int32
+pub fn MockWsDialer::with_handler((String, @openapi_client_runtime.Headers, Array[String]) -> &@ws.WsConn raise @ws.WsError) -> Self
+pub impl @ws.WebSocketDialer for MockWsDialer
+
+#derive(@debug.Debug)
+pub(all) struct RecordedWsDial {
+  url : String
+  headers : @openapi_client_runtime.Headers
+  protocols : Array[String]
+}
+
+// Type aliases
+
+// Traits

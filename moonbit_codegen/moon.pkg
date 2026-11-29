@@ -1,0 +1,10 @@
+// Root package facade; re-exports the most-used entry points.
+import {
+  "vigoo/moonbit_codegen/fmt",
+  "vigoo/moonbit_codegen/name",
+}
+
+import {
+  "vigoo/moonbit_codegen/doc",
+  "vigoo/moonbit_codegen/project",
+} for "test"

@@ -1,0 +1,5 @@
+members = [
+  "./moonbit_codegen",
+  "./openapi_client_runtime",
+  "./openapi_to_moonbit",
+]

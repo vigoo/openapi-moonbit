@@ -1,0 +1,9 @@
+// OpenAPI document layer: YAML/JSON adapters, the internal value tree with
+// JSON-pointer locations, the typed OpenAPI 3.0 model (open Schema), the
+// cycle-safe $ref resolver, and diagnostics.
+import {
+  "bobzhang/yaml",
+  "moonbitlang/core/encoding/percent",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+}

@@ -1,0 +1,121 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/openapi_client_runtime/json"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/x/time",
+}
+
+// Values
+pub fn base64_decode(String, ctx? : @moonbitlang/core/json.DecodeContext) -> Bytes raise @moonbitlang/core/json.JsonDecodeError
+
+pub fn base64_encode(Bytes) -> String
+
+pub fn parse_int64_text(String) -> Int64?
+
+pub fn parse_json(String) -> @moonbitlang/core/json.Json raise @moonbitlang/core/json.ParseError
+
+pub fn parse_uint64_text(String) -> UInt64?
+
+pub fn rfc3339_format_utc(@time.ZonedDateTime) -> String
+
+pub fn rfc3339_parse(String, ctx? : @moonbitlang/core/json.DecodeContext) -> @time.ZonedDateTime raise @moonbitlang/core/json.JsonDecodeError
+
+pub fn write_base64(Bytes) -> @moonbitlang/core/json.Json
+
+pub fn write_bool(Bool) -> @moonbitlang/core/json.Json
+
+pub fn write_byte(Byte) -> @moonbitlang/core/json.Json
+
+pub fn write_char(Char) -> @moonbitlang/core/json.Json
+
+pub fn write_datetime(@time.ZonedDateTime) -> @moonbitlang/core/json.Json
+
+pub fn write_double(Double) -> @moonbitlang/core/json.Json
+
+pub fn write_int16(Int16) -> @moonbitlang/core/json.Json
+
+pub fn write_int32(Int32) -> @moonbitlang/core/json.Json
+
+pub fn write_int64(Int64) -> @moonbitlang/core/json.Json
+
+pub fn write_string(String) -> @moonbitlang/core/json.Json
+
+pub fn write_uint16(UInt16) -> @moonbitlang/core/json.Json
+
+pub fn write_uint32(UInt32) -> @moonbitlang/core/json.Json
+
+pub fn write_uint64(UInt64) -> @moonbitlang/core/json.Json
+
+// Errors
+
+// Types and methods
+pub struct DateTime {
+  // private fields
+}
+pub fn DateTime::day(Self) -> Int32
+pub fn DateTime::from_rfc3339(String, ctx? : @moonbitlang/core/json.DecodeContext) -> Self raise @moonbitlang/core/json.JsonDecodeError
+pub fn DateTime::hour(Self) -> Int32
+pub fn DateTime::inner(Self) -> @time.ZonedDateTime
+pub fn DateTime::minute(Self) -> Int32
+pub fn DateTime::month(Self) -> Int32
+pub fn DateTime::nanosecond(Self) -> Int32
+pub fn DateTime::new(@time.ZonedDateTime) -> Self
+pub fn DateTime::second(Self) -> Int32
+pub fn DateTime::to_json(Self) -> @moonbitlang/core/json.Json
+pub fn DateTime::to_rfc3339(Self) -> String
+pub fn DateTime::to_unix_second(Self) -> Int64
+pub fn DateTime::year(Self) -> Int32
+pub impl Compare for DateTime
+pub impl Eq for DateTime
+pub impl @debug.Debug for DateTime
+pub impl @moonbitlang/core/json.FromJson for DateTime
+pub impl @moonbitlang/core/json.ToJson for DateTime
+
+pub struct JsonReader {
+  // private fields
+}
+pub fn JsonReader::context(Self) -> @moonbitlang/core/json.DecodeContext
+pub fn JsonReader::error(Self, String) -> @moonbitlang/core/json.JsonDecodeError
+pub fn JsonReader::field(Self, String) -> Self raise @moonbitlang/core/json.JsonDecodeError
+pub fn JsonReader::is_null(Self) -> Bool
+pub fn JsonReader::new(@moonbitlang/core/json.Json, @moonbitlang/core/json.DecodeContext) -> Self
+pub fn JsonReader::opt_field(Self, String) -> Self? raise @moonbitlang/core/json.JsonDecodeError
+pub fn[T] JsonReader::opt_field_as(Self, String, (Self) -> T raise @moonbitlang/core/json.JsonDecodeError) -> T? raise @moonbitlang/core/json.JsonDecodeError
+pub fn JsonReader::path(Self) -> String
+pub fn JsonReader::raw(Self) -> @moonbitlang/core/json.Json
+pub fn JsonReader::read_array(Self) -> Array[Self] raise @moonbitlang/core/json.JsonDecodeError
+pub fn JsonReader::read_base64(Self) -> Bytes raise @moonbitlang/core/json.JsonDecodeError
+pub fn JsonReader::read_bool(Self) -> Bool raise @moonbitlang/core/json.JsonDecodeError
+pub fn JsonReader::read_byte(Self) -> Byte raise @moonbitlang/core/json.JsonDecodeError
+pub fn JsonReader::read_char(Self) -> Char raise @moonbitlang/core/json.JsonDecodeError
+pub fn JsonReader::read_datetime(Self) -> @time.ZonedDateTime raise @moonbitlang/core/json.JsonDecodeError
+pub fn JsonReader::read_double(Self) -> Double raise @moonbitlang/core/json.JsonDecodeError
+pub fn JsonReader::read_int16(Self) -> Int16 raise @moonbitlang/core/json.JsonDecodeError
+pub fn JsonReader::read_int32(Self) -> Int32 raise @moonbitlang/core/json.JsonDecodeError
+pub fn JsonReader::read_int64(Self) -> Int64 raise @moonbitlang/core/json.JsonDecodeError
+pub fn[T] JsonReader::read_map(Self, (Self) -> T raise @moonbitlang/core/json.JsonDecodeError) -> Map[String, T] raise @moonbitlang/core/json.JsonDecodeError
+pub fn[T] JsonReader::read_map_excluding(Self, String, (Self) -> T raise @moonbitlang/core/json.JsonDecodeError) -> Map[String, T] raise @moonbitlang/core/json.JsonDecodeError
+pub fn JsonReader::read_null(Self) -> Unit raise @moonbitlang/core/json.JsonDecodeError
+pub fn JsonReader::read_object(Self) -> Array[(String, Self)] raise @moonbitlang/core/json.JsonDecodeError
+pub fn JsonReader::read_string(Self) -> String raise @moonbitlang/core/json.JsonDecodeError
+pub fn JsonReader::read_uint16(Self) -> UInt16 raise @moonbitlang/core/json.JsonDecodeError
+pub fn JsonReader::read_uint32(Self) -> UInt32 raise @moonbitlang/core/json.JsonDecodeError
+pub fn JsonReader::read_uint64(Self) -> UInt64 raise @moonbitlang/core/json.JsonDecodeError
+pub fn[T] JsonReader::req_field(Self, String, (Self) -> T raise @moonbitlang/core/json.JsonDecodeError) -> T raise @moonbitlang/core/json.JsonDecodeError
+pub fn[T] JsonReader::req_nullable_field(Self, String, (Self) -> T raise @moonbitlang/core/json.JsonDecodeError) -> T? raise @moonbitlang/core/json.JsonDecodeError
+pub fn JsonReader::root(@moonbitlang/core/json.Json) -> Self
+
+pub struct ObjectBuilder {
+  // private fields
+}
+pub fn ObjectBuilder::build(Self) -> @moonbitlang/core/json.Json
+pub fn ObjectBuilder::field(Self, String, @moonbitlang/core/json.Json) -> Self
+pub fn ObjectBuilder::merge_object(Self, @moonbitlang/core/json.Json, overwrite? : Bool) -> Self
+pub fn ObjectBuilder::new() -> Self
+pub fn ObjectBuilder::nullable_field(Self, String, @moonbitlang/core/json.Json?) -> Self
+pub fn ObjectBuilder::opt_field(Self, String, @moonbitlang/core/json.Json?) -> Self
+
+// Type aliases
+
+// Traits

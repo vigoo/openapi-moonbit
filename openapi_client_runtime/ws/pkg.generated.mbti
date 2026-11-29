@@ -1,0 +1,39 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/openapi_client_runtime/ws"
+
+import {
+  "moonbitlang/core/debug",
+  "vigoo/openapi_client_runtime",
+}
+
+// Values
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror WsError {
+  ConnectFailed(String)
+  Protocol(String)
+  Closed(code~ : UInt16, reason~ : String)
+  Io(String)
+  Cancelled
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum WsMessage {
+  Text(String)
+  Binary(Bytes)
+}
+
+// Type aliases
+
+// Traits
+pub(open) trait WebSocketDialer {
+  async fn dial(Self, url~ : String, headers~ : @openapi_client_runtime.Headers, protocols~ : Array[String]) -> &WsConn raise WsError
+}
+
+pub(open) trait WsConn {
+  async fn send(Self, WsMessage) -> Unit raise WsError
+  async fn recv(Self) -> WsMessage? raise WsError
+  async fn close(Self, code~ : UInt16, reason~ : String) -> Unit raise WsError
+}

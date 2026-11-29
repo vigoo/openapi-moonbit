@@ -1,0 +1,16 @@
+// Sans-IO WebSocket traits (`WsConn`, `WebSocketDialer`), message types, and
+// error taxonomy. Compiles on all backends (zero experimental dependencies).
+// Concrete dialers live in transport packages (e.g. `ws/core_async`).
+import {
+  "vigoo/openapi_client_runtime" @runtime,
+}
+
+#cfg(any(target="native", target="js", target="wasm"))
+import {
+  "moonbitlang/core/async",
+} for "test"
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/async" ],
+  targets: { "ws_test.mbt": [ "native", "js", "wasm" ] },
+)

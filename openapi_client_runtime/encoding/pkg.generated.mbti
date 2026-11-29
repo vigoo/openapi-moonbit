@@ -1,0 +1,121 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/openapi_client_runtime/encoding"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "moonbitlang/x/time",
+}
+
+// Values
+pub fn expand_path(String, Array[(String, String)], pre_encoded? : Array[(String, String)]) -> String raise EncodingError
+
+pub fn form_urlencoded_encode(String) -> String
+
+pub fn format_bool(Bool) -> String
+
+pub fn format_byte(Byte) -> String
+
+pub fn format_char(Char) -> String
+
+pub fn format_cookie_array(String, Array[String], explode? : Bool) -> String
+
+pub fn format_cookie_object(String, Array[(String, String)], explode? : Bool) -> String
+
+pub fn format_cookie_scalar(String, String) -> String
+
+pub fn format_datetime(@time.ZonedDateTime) -> String
+
+pub fn format_double(Double) -> String
+
+pub fn format_header_array(Array[String], explode? : Bool) -> String
+
+pub fn format_header_object(Array[(String, String)], explode? : Bool) -> String
+
+pub fn format_int16(Int16) -> String
+
+pub fn format_int32(Int32) -> String
+
+pub fn format_int64(Int64) -> String
+
+pub fn format_path_array(String, Array[String], style? : PathStyle, explode? : Bool) -> String
+
+pub fn format_path_object(String, Array[(String, String)], style? : PathStyle, explode? : Bool) -> String
+
+pub fn format_uint16(UInt16) -> String
+
+pub fn format_uint32(UInt32) -> String
+
+pub fn format_uint64(UInt64) -> String
+
+pub fn join_url(String, String, query? : String) -> String
+
+pub fn parse_multipart(Bytes, String, strict? : Bool, max_parts? : Int32, max_part_size? : Int32) -> Array[DecodedPart] raise EncodingError
+
+pub fn percent_encode(String) -> String
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror EncodingError {
+  MissingPathParam(String)
+  InvalidValue(String)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct DecodedPart {
+  name : String
+  filename : String?
+  content_type : String?
+  headers : Array[(String, String)]
+  data : Bytes
+}
+
+pub struct FormUrlEncodedBuilder {
+  // private fields
+}
+pub fn FormUrlEncodedBuilder::add(Self, String, String) -> Self
+pub fn FormUrlEncodedBuilder::add_opt(Self, String, String?) -> Self
+pub fn FormUrlEncodedBuilder::build(Self) -> (String, Bytes)
+pub fn FormUrlEncodedBuilder::new() -> Self
+
+pub struct MultipartBuilder {
+  // private fields
+}
+pub fn MultipartBuilder::add_binary(Self, name~ : String, filename? : String, content_type? : String, headers? : Array[(String, String)], data~ : Bytes) -> Self
+pub fn MultipartBuilder::add_json(Self, name~ : String, json~ : @json.Json, headers? : Array[(String, String)]) -> Self
+pub fn MultipartBuilder::add_part(Self, name~ : String, filename? : String, content_type? : String, headers? : Array[(String, String)], data~ : Bytes) -> Self
+pub fn MultipartBuilder::add_text(Self, name~ : String, value~ : String, headers? : Array[(String, String)]) -> Self
+pub fn MultipartBuilder::build(Self) -> (String, Bytes)
+pub fn MultipartBuilder::new(boundary? : String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PathStyle {
+  Simple
+  Label
+  Matrix
+}
+
+pub struct QueryBuilder {
+  // private fields
+}
+pub fn QueryBuilder::add_array(Self, String, Array[String], style? : QueryStyle, explode? : Bool) -> Self
+pub fn QueryBuilder::add_object(Self, String, Array[(String, String)], style? : QueryStyle, explode? : Bool) -> Self
+pub fn QueryBuilder::add_opt_array(Self, String, Array[String]?, style? : QueryStyle, explode? : Bool) -> Self
+pub fn QueryBuilder::add_opt_scalar(Self, String, String?) -> Self
+pub fn QueryBuilder::add_scalar(Self, String, String) -> Self
+pub fn QueryBuilder::build(Self) -> String
+pub fn QueryBuilder::is_empty(Self) -> Bool
+pub fn QueryBuilder::new() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum QueryStyle {
+  Form
+  SpaceDelimited
+  PipeDelimited
+  DeepObject
+}
+
+// Type aliases
+
+// Traits

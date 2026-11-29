@@ -1,0 +1,21 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/moonbit_codegen"
+
+import {
+  "vigoo/moonbit_codegen/doc",
+  "vigoo/moonbit_codegen/name",
+}
+
+// Values
+pub fn format_source(String) -> String raise @doc.CodegenError
+
+pub fn render_file(@doc.SourceFile) -> String raise @doc.CodegenError
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+pub using @name {type Namer}
+
+// Traits

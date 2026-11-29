@@ -1,0 +1,11 @@
+// Wire-faithful JSON codecs for generated clients: exact int64/uint64 number
+// handling, Byte/Int16/UInt16/Char, base64 Bytes, RFC 3339 ZonedDateTime,
+// field presence accessors, and structured DecodeContext error paths.
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json" @cjson,
+  "moonbitlang/core/encoding/base64",
+  "moonbitlang/core/string",
+  "moonbitlang/x/time",
+  "moonbitstack/moondate",
+}

@@ -1,0 +1,2 @@
+// Identifier casing, keyword escaping and scoped unique-name allocation.
+// Pure string functions; no dependencies.

@@ -1,0 +1,87 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/openapi_client_runtime/transport/wasi_http_p3"
+
+import {
+  "moonbitlang/core/debug",
+  "vigoo/openapi_client_runtime",
+}
+
+// Values
+pub fn parse_wasi_p3_method(String) -> WasiP3Method raise @openapi_client_runtime.TransportError
+
+pub fn parse_wasi_p3_url(String) -> (WasiP3Scheme, String, String) raise @openapi_client_runtime.TransportError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror WasiP3Error {
+  InvalidUrl(String)
+  Network(String)
+  Protocol(String)
+  Header(String)
+  Timeout(String)
+  Cancelled
+}
+
+// Types and methods
+pub struct WasiHttpP3Transport[C] {
+  // private fields
+}
+pub fn WasiHttpP3Transport::from_fn(async (WasiP3Request) -> WasiP3Response raise WasiP3Error, default_headers? : @openapi_client_runtime.Headers, connect_timeout_ms? : UInt64, first_byte_timeout_ms? : UInt64, between_bytes_timeout_ms? : UInt64) -> Self[WasiP3ClientFn]
+pub fn[C] WasiHttpP3Transport::new(C, default_headers? : @openapi_client_runtime.Headers, connect_timeout_ms? : UInt64, first_byte_timeout_ms? : UInt64, between_bytes_timeout_ms? : UInt64) -> Self[C]
+pub async fn[C : WasiP3Client] WasiHttpP3Transport::send(Self[C], @openapi_client_runtime.Request) -> @openapi_client_runtime.Response raise @openapi_client_runtime.TransportError
+pub impl[C : WasiP3Client] @openapi_client_runtime.Transport for WasiHttpP3Transport[C]
+
+pub struct WasiP3ClientFn {
+  // private fields
+}
+pub async fn WasiP3ClientFn::send(Self, WasiP3Request) -> WasiP3Response raise WasiP3Error
+pub impl WasiP3Client for WasiP3ClientFn
+
+#derive(Eq, @debug.Debug)
+pub(all) enum WasiP3Method {
+  Get
+  Head
+  Post
+  Put
+  Delete
+  Connect
+  Options
+  Trace
+  Patch
+  Other(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct WasiP3Request {
+  http_method : WasiP3Method
+  scheme : WasiP3Scheme
+  authority : String
+  path_with_query : String
+  headers : Array[(String, Bytes)]
+  body : Bytes?
+  connect_timeout_ns : UInt64?
+  first_byte_timeout_ns : UInt64?
+  between_bytes_timeout_ns : UInt64?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct WasiP3Response {
+  status : UInt16
+  headers : Array[(String, Bytes)]
+  trailers : Array[(String, Bytes)]
+  body : Bytes
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum WasiP3Scheme {
+  Http
+  Https
+  Other(String)
+}
+
+// Type aliases
+
+// Traits
+pub(open) trait WasiP3Client {
+  async fn send(Self, WasiP3Request) -> WasiP3Response raise WasiP3Error
+}

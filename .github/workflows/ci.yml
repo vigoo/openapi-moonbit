@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MoonBit toolchain
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Tool versions
+        run: |
+          moon version
+          moonc -v
+          moonfmt --version || true
+
+      - name: Check all targets (strict warnings)
+        run: moon check --target all --deny-warn
+
+      - name: Verify formatting
+        run: moon fmt --check
+
+      - name: Verify pkg.generated.mbti files are up to date
+        run: |
+          if [ -n "$(git status --porcelain -- '**/*.mbti')" ]; then
+            echo "ERROR: pkg.generated.mbti out of sync; run 'moon check --target all' and commit."
+            git status --short -- '**/*.mbti'
+            git diff -- '**/*.mbti'
+            exit 1
+          fi
+
+      - name: Run tests (native)
+        run: moon test --target native
+
+      - name: Run tests (js)
+        run: moon test --target js
+
+      - name: Run tests (wasm)
+        run: moon test --target wasm
+
+      - name: Run tests (wasm-gc)
+        run: moon test --target wasm-gc
+
+      - name: Golden fixture & canonical moonfmt check
+        run: ./scripts/golden_check.sh
+
+      - name: Verify documentation builds
+        run: |
+          moon -C moonbit_codegen doc
+          moon -C openapi_client_runtime doc
+          moon -C openapi_to_moonbit doc

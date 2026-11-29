@@ -1,0 +1,32 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/openapi_client_runtime/ws/core_async"
+
+import {
+  "moonbitlang/core/async/http",
+  "vigoo/openapi_client_runtime",
+  "vigoo/openapi_client_runtime/ws",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct CoreAsyncWsConn {
+  // private fields
+}
+pub async fn CoreAsyncWsConn::close(Self, code~ : UInt16, reason~ : String) -> Unit raise @ws.WsError
+pub async fn CoreAsyncWsConn::recv(Self) -> @ws.WsMessage? raise @ws.WsError
+pub async fn CoreAsyncWsConn::send(Self, @ws.WsMessage) -> Unit raise @ws.WsError
+pub impl @ws.WsConn for CoreAsyncWsConn
+
+pub struct CoreAsyncWsDialer {
+  // private fields
+}
+pub async fn CoreAsyncWsDialer::dial(Self, url~ : String, headers~ : @openapi_client_runtime.Headers, protocols~ : Array[String]) -> &@ws.WsConn raise @ws.WsError
+pub fn CoreAsyncWsDialer::new(default_headers? : @openapi_client_runtime.Headers, proxy? : @http.Proxy) -> Self
+pub impl @ws.WebSocketDialer for CoreAsyncWsDialer
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,194 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run moon publish --dry-run instead of publishing"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MoonBit toolchain
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Verify tag matches moon.mod versions
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          for mod in moonbit_codegen openapi_client_runtime openapi_to_moonbit; do
+            MOD_VER="$(sed -n 's/^version = "\(.*\)"/\1/p' "$mod/moon.mod")"
+            if [ "$MOD_VER" != "$TAG_VER" ]; then
+              echo "ERROR: $mod/moon.mod version ($MOD_VER) does not match tag ($TAG_VER)"
+              exit 1
+            fi
+          done
+
+      - name: Check, format, and test all targets
+        run: |
+          moon check --target all --deny-warn
+          moon fmt --check
+          moon test --target native
+          moon test --target js
+          moon test --target wasm
+          moon test --target wasm-gc
+          ./scripts/golden_check.sh
+
+  publish-mooncakes:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MoonBit toolchain
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Configure mooncakes.io credentials
+        env:
+          MOONCAKES_TOKEN: ${{ secrets.MOONCAKES_TOKEN }}
+          MOONCAKES_USERNAME: ${{ secrets.MOONCAKES_USERNAME }}
+        run: |
+          if [ -z "$MOONCAKES_TOKEN" ] || [ -z "$MOONCAKES_USERNAME" ]; then
+            echo "ERROR: MOONCAKES_TOKEN and MOONCAKES_USERNAME repository secrets must be configured."
+            exit 1
+          fi
+          mkdir -p "$HOME/.moon"
+          jq -n \
+            --arg token "$MOONCAKES_TOKEN" \
+            --arg username "$MOONCAKES_USERNAME" \
+            --arg registry_api "https://mooncakes.io/" \
+            '{token: $token, username: $username, registry_api: $registry_api}' \
+            > "$HOME/.moon/credentials.json"
+          chmod 600 "$HOME/.moon/credentials.json"
+
+      - name: Publish base modules (moonbit_codegen & openapi_client_runtime)
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          FLAG=""
+          if [ "$DRY_RUN" = "true" ]; then
+            FLAG="--dry-run"
+          fi
+          (cd moonbit_codegen && moon publish $FLAG)
+          (cd openapi_client_runtime && moon publish $FLAG)
+
+      - name: Wait for mooncakes.io index and publish openapi_to_moonbit
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Skipping openapi_to_moonbit publish in dry-run mode (depends on newly published moonbit_codegen)."
+            exit 0
+          fi
+          # Wait briefly for vigoo/moonbit_codegen to appear in the registry index
+          for attempt in 1 2 3 4 5 6; do
+            moon update || true
+            if (cd openapi_to_moonbit && moon publish --dry-run); then
+              break
+            fi
+            if [ "$attempt" -eq 6 ]; then
+              echo "ERROR: openapi_to_moonbit dry-run did not succeed after waiting for moonbit_codegen index propagation."
+              exit 1
+            fi
+            echo "Waiting 15s for registry index propagation (attempt $attempt/6)..."
+            sleep 15
+          done
+          (cd openapi_to_moonbit && moon publish)
+
+      - name: Remove credentials
+        if: always()
+        run: rm -f "$HOME/.moon/credentials.json"
+
+  build-cli:
+    needs: verify
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target_label: linux-x86_64
+            archive: tar.gz
+          - os: macos-latest
+            target_label: darwin-arm64
+            archive: tar.gz
+          - os: windows-latest
+            target_label: windows-x86_64
+            archive: zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MoonBit toolchain (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Install MoonBit toolchain (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Set-ExecutionPolicy RemoteSigned -Scope CurrentUser -Force
+          irm https://cli.moonbitlang.com/install/powershell.ps1 | iex
+          echo "$env:USERPROFILE\.moon\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Build release CLI binary
+        run: moon build --target native --release openapi_to_moonbit/cmd/openapi_moonbit
+
+      - name: Package binary (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p dist
+          cp _build/native/release/build/vigoo/openapi_to_moonbit/cmd/openapi_moonbit/openapi_moonbit.exe dist/openapi-moonbit
+          chmod +x dist/openapi-moonbit
+          tar -C dist -czf "openapi-moonbit-${{ github.ref_name }}-${{ matrix.target_label }}.tar.gz" openapi-moonbit
+          sha256sum "openapi-moonbit-${{ github.ref_name }}-${{ matrix.target_label }}.tar.gz" > "openapi-moonbit-${{ github.ref_name }}-${{ matrix.target_label }}.tar.gz.sha256"
+
+      - name: Package binary (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item _build/native/release/build/vigoo/openapi_to_moonbit/cmd/openapi_moonbit/openapi_moonbit.exe dist/openapi-moonbit.exe
+          $zip = "openapi-moonbit-${{ github.ref_name }}-${{ matrix.target_label }}.zip"
+          Compress-Archive -Path dist/openapi-moonbit.exe -DestinationPath $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  $zip" | Out-File -FilePath "$zip.sha256" -Encoding ascii
+
+      - name: Upload release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-${{ matrix.target_label }}
+          path: |
+            openapi-moonbit-*
+
+  github-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [publish-mooncakes, build-cli]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: artifacts/*

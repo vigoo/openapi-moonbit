@@ -1,0 +1,51 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vigoo/openapi_to_moonbit"
+
+import {
+  "vigoo/moonbit_codegen/doc",
+  "vigoo/openapi_to_moonbit/config",
+  "vigoo/openapi_to_moonbit/gen",
+  "vigoo/openapi_to_moonbit/ir",
+  "vigoo/openapi_to_moonbit/spec",
+}
+
+// Values
+pub fn build_ir(@spec.LoadedSpec, options? : @ir.IrOptions) -> @ir.IrModel raise @spec.SpecError
+
+pub fn diff_ir(@ir.IrModel, @ir.IrModel) -> @ir.ApiDiff
+
+pub fn diff_specs(String, String, options? : @ir.IrOptions, mode? : @spec.Mode) -> @ir.ApiDiff raise @spec.SpecError
+
+pub fn generate(String, @ir.IrModel, @config.GeneratorConfig, post_process? : (Array[@gen.GeneratedFile]) -> Array[@gen.GeneratedFile]) -> @gen.GeneratedProject raise @doc.CodegenError
+
+pub fn generator_version() -> String
+
+pub fn inspect_report(@ir.IrModel, @config.GeneratorConfig) -> String
+
+pub fn load_json(String, mode? : @spec.Mode) -> @spec.LoadedSpec raise @spec.SpecError
+
+pub fn load_yaml(String, mode? : @spec.Mode) -> @spec.LoadedSpec raise @spec.SpecError
+
+// Errors
+
+// Types and methods
+pub struct Pipeline {
+  // private fields
+}
+pub fn Pipeline::build_ir(Self) -> (String, @ir.IrModel) raise @spec.SpecError
+pub fn Pipeline::from_json(String) -> Self
+pub fn Pipeline::from_yaml(String) -> Self
+pub fn Pipeline::generate(Self) -> @gen.GeneratedProject raise
+pub fn Pipeline::merge_json(Self, String) -> Self
+pub fn Pipeline::merge_yaml(Self, String) -> Self
+pub fn Pipeline::with_config(Self, @config.GeneratorConfig) -> Self
+pub fn Pipeline::with_external_loader(Self, base_uri? : String, (String) -> String raise @spec.SpecError) -> Self
+pub fn Pipeline::with_ir_hooks(Self, @ir.IrHooks) -> Self
+pub fn Pipeline::with_mode(Self, @spec.Mode) -> Self
+pub fn Pipeline::with_overlay_json(Self, String) -> Self
+pub fn Pipeline::with_overlay_yaml(Self, String) -> Self
+pub fn Pipeline::with_post_process(Self, (Array[@gen.GeneratedFile]) -> Array[@gen.GeneratedFile]) -> Self
+
+// Type aliases
+
+// Traits
