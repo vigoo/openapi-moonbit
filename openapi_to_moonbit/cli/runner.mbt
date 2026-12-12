@@ -459,6 +459,25 @@ pub async fn run_cli(
       for rem in summary.removed {
         stdout.push("Removed stale generated file: \{rem}")
       }
+      if cfg.emit_tests {
+        let has_target_restriction = project.files
+          .iter()
+          .any(f => {
+            f.path == "gentests/moon.pkg" &&
+            f.content
+            .split("\n")
+            .any(line => line.trim().has_prefix("supported_targets = "))
+          })
+        if has_target_restriction {
+          stdout.push(
+            "Run generated tests in \{args.out_dir}: moon test (or moon test --target native / --target js / --target wasm).",
+          )
+        } else {
+          stdout.push(
+            "Run generated tests in \{args.out_dir}: moon test (all targets supported: wasm, wasm-gc, native, js).",
+          )
+        }
+      }
       (0, stdout, stderr)
     }
     Check => {

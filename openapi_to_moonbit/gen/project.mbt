@@ -151,6 +151,7 @@ fn GenContext::emit_root_moon_pkg(
 fn GenContext::emit_readme(
   self : GenContext,
   group_traits : Array[(String, String, Int32)],
+  has_async_tests~ : Bool = false,
 ) -> GeneratedFile {
   let info = self.ir.info()
   let out = StringBuilder()
@@ -300,6 +301,34 @@ fn GenContext::emit_readme(
       "- **\{label}** (`\{trait_name}`, \{op_count} operations)\n",
     )
   }
+  if self.cfg.emit_tests {
+    if !group_traits.is_empty() {
+      out.write_string("\n")
+    }
+    out.write_string("## Testing\n\n")
+    if has_async_tests {
+      out.write_string(
+        "Run the generated `gentests/` suite on `wasm` (default), `native`, or `js` (`wasm-gc` is excluded because `async test` uses `moonbitlang/core/async`):\n\n",
+      )
+      out.write_string("```sh\n")
+      out.write_string("moon test\n")
+      out.write_string("moon test --target native\n")
+      out.write_string("moon test --target js\n")
+      out.write_string("moon test --target wasm\n")
+      out.write_string("```\n")
+    } else {
+      out.write_string(
+        "Run the generated `gentests/` suite on any target (`wasm`, `wasm-gc`, `native`, or `js`):\n\n",
+      )
+      out.write_string("```sh\n")
+      out.write_string("moon test\n")
+      out.write_string("moon test --target native\n")
+      out.write_string("moon test --target js\n")
+      out.write_string("moon test --target wasm\n")
+      out.write_string("moon test --target wasm-gc\n")
+      out.write_string("```\n")
+    }
+  }
   { path: "README.mbt.md", content: out.to_string(), }
 }
 
@@ -348,10 +377,11 @@ pub fn generate_with_hooks(
   for f in op_files {
     files.push(f)
   }
-  for f in ctx.emit_test_files() {
+  let (test_files, has_async_tests) = ctx.emit_test_files()
+  for f in test_files {
     files.push(f)
   }
-  files.push(ctx.emit_readme(group_traits))
+  files.push(ctx.emit_readme(group_traits, has_async_tests~))
 
   match post_process {
     Some(hook) => files = hook(files)

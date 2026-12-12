@@ -507,12 +507,92 @@ fn status_code_sample(status : @spec.StatusCode) -> Int32 {
 }
 
 ///|
+/// Strip MoonBit comments (`// ...`), string literals (`"..."`, `#|...`), and
+/// char literals (`'...'`) from generated test source so package-alias scans
+/// never false-positive on OpenAPI schema `example` strings or license headers.
+fn strip_mbt_strings_and_comments(src : String) -> String {
+  let out = StringBuilder(capacity=src.length())
+  // States: 0 = code, 1 = after '/', 2 = line comment, 3 = in string,
+  // 4 = string escape, 5 = in char, 6 = char escape, 7 = after '#'
+  let mut state : Int32 = 0
+  for ch in src {
+    match state {
+      0 =>
+        if ch == '/' {
+          state = 1
+        } else if ch == '"' {
+          state = 3
+        } else if ch == '\'' {
+          state = 5
+        } else if ch == '#' {
+          state = 7
+        } else {
+          out.write_char(ch)
+        }
+      1 =>
+        if ch == '/' {
+          state = 2
+        } else {
+          out.write_char('/')
+          if ch == '"' {
+            state = 3
+          } else if ch == '\'' {
+            state = 5
+          } else if ch == '#' {
+            state = 7
+          } else if ch == '/' {
+            state = 1
+          } else {
+            out.write_char(ch)
+            state = 0
+          }
+        }
+      2 =>
+        if ch == '\n' {
+          out.write_char('\n')
+          state = 0
+        }
+      3 => if ch == '\\' { state = 4 } else if ch == '"' { state = 0 }
+      4 => state = 3
+      5 => if ch == '\\' { state = 6 } else if ch == '\'' { state = 0 }
+      6 => state = 5
+      7 =>
+        if ch == '|' {
+          state = 2
+        } else {
+          out.write_char('#')
+          if ch == '/' {
+            state = 1
+          } else if ch == '"' {
+            state = 3
+          } else if ch == '\'' {
+            state = 5
+          } else if ch == '#' {
+            state = 7
+          } else {
+            out.write_char(ch)
+            state = 0
+          }
+        }
+      _ => state = 0
+    }
+  }
+  if state == 1 {
+    out.write_char('/')
+  } else if state == 7 {
+    out.write_char('#')
+  }
+  out.to_string()
+}
+
+///|
 fn GenContext::emit_gentests_moon_pkg(
   self : GenContext,
   combined_test_src : String,
+  uses_async : Bool,
 ) -> GeneratedFile raise @doc.CodegenError {
   let rt = runtime_base_path(self.cfg.runtime_package)
-  let uses_async = combined_test_src.contains("async test ")
+  let code_only = strip_mbt_strings_and_comments(combined_test_src)
   let has_deprecated = self.operations.iter().any(op => op.deprecated) ||
     self.ir
     .defs()
@@ -537,46 +617,40 @@ fn GenContext::emit_gentests_moon_pkg(
       None
     },
     supported_targets: if uses_async {
-      Some("native+js")
+      Some("native+js+wasm")
     } else {
       None
     },
   }
-  if combined_test_src.contains("@client.") {
+  if code_only.contains("@client.") {
     pkg.test_imports.add(self.cfg.module_name, as_="client")
   }
-  if combined_test_src.contains("@model.") {
+  if code_only.contains("@model.") {
     pkg.test_imports.add("\{self.cfg.module_name}/model", as_="model")
   }
-  if combined_test_src.contains("@runtime.") {
+  if code_only.contains("@runtime.") {
     pkg.test_imports.add(rt, as_="runtime")
   }
-  if combined_test_src.contains("@rjson.") {
+  if code_only.contains("@rjson.") {
     pkg.test_imports.add("\{rt}/json", as_="rjson")
   }
-  if combined_test_src.contains("@testing.") {
+  if code_only.contains("@testing.") {
     pkg.test_imports.add("\{rt}/testing", as_="testing")
   }
-  if combined_test_src.contains("@ws.") {
+  if code_only.contains("@ws.") {
     pkg.test_imports.add("\{rt}/ws", as_="ws")
   }
-  if combined_test_src.contains("@cjson.") {
+  if code_only.contains("@cjson.") {
     pkg.test_imports.add("moonbitlang/core/json", as_="cjson")
   }
   if uses_async {
     pkg.test_imports.add("moonbitlang/core/async")
+    pkg.allow_experimental.push("moonbitlang/core/async")
   }
-  if combined_test_src.contains("@uuid.") {
+  if code_only.contains("@uuid.") {
     pkg.test_imports.add("moonbitlang/x/uuid", as_="uuid")
   }
-  let base_pkg = pkg.emit(sorted=true)
-  let content = if uses_async {
-    base_pkg +
-    "\noptions(\n  \"allow-experimental-packages\": [ \"moonbitlang/core/async\" ],\n)\n"
-  } else {
-    base_pkg
-  }
-  { path: "gentests/moon.pkg", content, }
+  { path: "gentests/moon.pkg", content: pkg.emit(sorted=true), }
 }
 
 ///|
@@ -719,7 +793,10 @@ fn GenContext::emit_examples_test_file(self : GenContext) -> GeneratedFile {
 ///|
 /// Emit `gentests/operations_test.mbt` exercising every generated operation
 /// against `@testing.MockTransport` (and `@testing.MockWsDialer` for 101).
-fn GenContext::emit_operations_test_file(self : GenContext) -> GeneratedFile {
+/// Returns `(file, has_async_tests)`.
+fn GenContext::emit_operations_test_file(
+  self : GenContext,
+) -> (GeneratedFile, Bool) {
   let out = StringBuilder()
   for line in self.header_lines() {
     out.write_string("// \{line}\n")
@@ -727,6 +804,7 @@ fn GenContext::emit_operations_test_file(self : GenContext) -> GeneratedFile {
   out.write_string("\n")
 
   let client_name = self.cfg.client_name
+  let mut has_async_tests = false
 
   for entry in self.groups {
     let (group_name, ops) = entry
@@ -1000,6 +1078,7 @@ fn GenContext::emit_operations_test_file(self : GenContext) -> GeneratedFile {
     if emitted_ops == 0 {
       continue
     }
+    has_async_tests = true
     let count_suffix = if emitted_ops == ops.length() {
       "\{emitted_ops} ops"
     } else {
@@ -1024,20 +1103,24 @@ fn GenContext::emit_operations_test_file(self : GenContext) -> GeneratedFile {
     out.write_string("}\n\n")
   }
 
-  { path: "gentests/operations_test.mbt", content: out.to_string(), }
+  (
+    { path: "gentests/operations_test.mbt", content: out.to_string(), },
+    has_async_tests,
+  )
 }
 
 ///|
 fn GenContext::emit_test_files(
   self : GenContext,
-) -> Array[GeneratedFile] raise @doc.CodegenError {
+) -> (Array[GeneratedFile], Bool) raise @doc.CodegenError {
   if !self.cfg.emit_tests {
-    return []
+    return ([], false)
   }
   let ex_file = self.emit_examples_test_file()
-  let ops_file = self.emit_operations_test_file()
+  let (ops_file, has_async_tests) = self.emit_operations_test_file()
   let pkg_file = self.emit_gentests_moon_pkg(
     ex_file.content + "\n" + ops_file.content,
+    has_async_tests,
   )
-  [pkg_file, ex_file, ops_file]
+  ([pkg_file, ex_file, ops_file], has_async_tests)
 }
