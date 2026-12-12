@@ -222,6 +222,7 @@ fn GenContext::emit_sample_value(
   ft : @ir.FieldType,
   visiting : Map[String, Bool],
   depth : Int32,
+  expected_known~ : Bool = false,
 ) -> String? {
   if depth > 6 {
     return None
@@ -287,14 +288,16 @@ fn GenContext::emit_sample_value(
       let next_vis = visiting.copy()
       next_vis[ir_name] = true
       let tname = self.type_name(ir_name)
+      let enum_prefix = if expected_known { "" } else { "@model.\{tname}::" }
       match def {
-        @ir.Alias(a) => self.emit_sample_value(a.target, next_vis, depth + 1)
+        @ir.Alias(a) =>
+          self.emit_sample_value(a.target, next_vis, depth + 1, expected_known~)
         @ir.StringEnum(e) =>
           match e.variants {
-            [first, ..] => Some("@model.\{tname}::\{first.name}")
+            [first, ..] => Some("\{enum_prefix}\{first.name}")
             [] =>
               match e.unknown_variant {
-                Some(unk) => Some("@model.\{tname}::\{unk}(\"sample\")")
+                Some(unk) => Some("\{enum_prefix}\{unk}(\"sample\")")
                 None => None
               }
           }
@@ -306,32 +309,47 @@ fn GenContext::emit_sample_value(
           for f in r.fields {
             match f.presence {
               @ir.Required =>
-                match self.emit_sample_value(f.type_, next_vis, depth + 1) {
+                match
+                  self.emit_sample_value(
+                    f.type_,
+                    next_vis,
+                    depth + 1,
+                    expected_known=true,
+                  ) {
                   Some(v) => inits.push("\{f.name}: \{v}")
                   None => return None
                 }
               @ir.OptionalNullable if self.cfg.tri_state =>
-                inits.push("\{f.name}: @model.NullableField::Absent")
+                inits.push("\{f.name}: Absent")
               _ => inits.push("\{f.name}: None")
             }
           }
           let joined = inits.join(", ")
-          Some("(@model.\{tname}::{ \{joined}, })")
+          if expected_known {
+            Some("({ \{joined}, })")
+          } else {
+            Some("(@model.\{tname}::{ \{joined}, })")
+          }
         }
         @ir.TaggedEnum(u) => {
           // Prefer Unit variants first, then Fields/NewType that terminate cleanly.
           for v in u.variants {
             if v.payload is @ir.Unit {
-              return Some("@model.\{tname}::\{v.name}")
+              return Some("\{enum_prefix}\{v.name}")
             }
           }
           for v in u.variants {
             match v.payload {
-              @ir.Unit => return Some("@model.\{tname}::\{v.name}")
+              @ir.Unit => return Some("\{enum_prefix}\{v.name}")
               @ir.NewType(inner) =>
-                match self.emit_sample_value(inner, next_vis, depth + 1) {
-                  Some(expr) =>
-                    return Some("@model.\{tname}::\{v.name}(\{expr})")
+                match
+                  self.emit_sample_value(
+                    inner,
+                    next_vis,
+                    depth + 1,
+                    expected_known=true,
+                  ) {
+                  Some(expr) => return Some("\{enum_prefix}\{v.name}(\{expr})")
                   None => continue
                 }
               @ir.Fields(fs) => {
@@ -341,7 +359,12 @@ fn GenContext::emit_sample_value(
                   match f.presence {
                     @ir.Required =>
                       match
-                        self.emit_sample_value(f.type_, next_vis, depth + 1) {
+                        self.emit_sample_value(
+                          f.type_,
+                          next_vis,
+                          depth + 1,
+                          expected_known=true,
+                        ) {
                         Some(v_expr) => args.push("\{f.name}=\{v_expr}")
                         None => {
                           ok = false
@@ -349,20 +372,20 @@ fn GenContext::emit_sample_value(
                         }
                       }
                     @ir.OptionalNullable if self.cfg.tri_state =>
-                      args.push("\{f.name}=@model.NullableField::Absent")
+                      args.push("\{f.name}=Absent")
                     _ => args.push("\{f.name}=None")
                   }
                 }
                 if ok {
                   let joined = args.join(", ")
-                  return Some("@model.\{tname}::\{v.name}(\{joined})")
+                  return Some("\{enum_prefix}\{v.name}(\{joined})")
                 }
               }
             }
           }
           match u.unknown_variant {
             Some(unk) =>
-              Some("@model.\{tname}::\{unk}(@cjson.Json::object(Map([])))")
+              Some("\{enum_prefix}\{unk}(@cjson.Json::object(Map([])))")
             None => None
           }
         }
@@ -370,30 +393,41 @@ fn GenContext::emit_sample_value(
           // Prefer unit variants first, then payload variants that terminate cleanly.
           for v in u.variants {
             if v.payload is None {
-              return Some("@model.\{tname}::\{v.name}")
+              return Some("\{enum_prefix}\{v.name}")
             }
           }
           for v in u.variants {
             match v.payload {
-              None => return Some("@model.\{tname}::\{v.name}")
+              None => return Some("\{enum_prefix}\{v.name}")
               Some(inner) =>
-                match self.emit_sample_value(inner, next_vis, depth + 1) {
-                  Some(expr) =>
-                    return Some("@model.\{tname}::\{v.name}(\{expr})")
+                match
+                  self.emit_sample_value(
+                    inner,
+                    next_vis,
+                    depth + 1,
+                    expected_known=true,
+                  ) {
+                  Some(expr) => return Some("\{enum_prefix}\{v.name}(\{expr})")
                   None => continue
                 }
             }
           }
           match u.unknown_variant {
             Some(unk) =>
-              Some("@model.\{tname}::\{unk}(@cjson.Json::object(Map([])))")
+              Some("\{enum_prefix}\{unk}(@cjson.Json::object(Map([])))")
             None => None
           }
         }
         @ir.UntaggedEnum(u) => {
           for v in u.variants {
-            match self.emit_sample_value(v.type_, next_vis, depth + 1) {
-              Some(expr) => return Some("@model.\{tname}::\{v.name}(\{expr})")
+            match
+              self.emit_sample_value(
+                v.type_,
+                next_vis,
+                depth + 1,
+                expected_known=true,
+              ) {
+              Some(expr) => return Some("\{enum_prefix}\{v.name}(\{expr})")
               None => continue
             }
           }
@@ -731,11 +765,19 @@ fn GenContext::emit_operations_test_file(self : GenContext) -> GeneratedFile {
         if !p.presence.is_optional() {
           let sample_opt = match self.resolve_alias(p.type_) {
             @ir.List(inner) if p.location is @spec.Query =>
-              match self.emit_sample_value(inner, Map([]), 0) {
+              match
+                self.emit_sample_value(inner, Map([]), 0, expected_known=true) {
                 Some(v) => Some("[\{v}]")
-                None => self.emit_sample_value(p.type_, Map([]), 0)
+                None =>
+                  self.emit_sample_value(
+                    p.type_,
+                    Map([]),
+                    0,
+                    expected_known=true,
+                  )
               }
-            _ => self.emit_sample_value(p.type_, Map([]), 0)
+            _ =>
+              self.emit_sample_value(p.type_, Map([]), 0, expected_known=true)
           }
           match sample_opt {
             Some(expr) => call_args.push("\{pname}=\{expr}")
@@ -747,7 +789,7 @@ fn GenContext::emit_operations_test_file(self : GenContext) -> GeneratedFile {
         @ir.Json(ft, required~, ..) => {
           let bname = param_namer.unique("body")
           if required {
-            match self.emit_sample_value(ft, Map([]), 0) {
+            match self.emit_sample_value(ft, Map([]), 0, expected_known=true) {
               Some(expr) => call_args.push("\{bname}=\{expr}")
               None => can_call = false
             }
@@ -775,7 +817,13 @@ fn GenContext::emit_operations_test_file(self : GenContext) -> GeneratedFile {
               if part.is_binary {
                 call_args.push("\{pname}=b\"sample\"")
               } else {
-                match self.emit_sample_value(part.type_, Map([]), 0) {
+                match
+                  self.emit_sample_value(
+                    part.type_,
+                    Map([]),
+                    0,
+                    expected_known=true,
+                  ) {
                   Some(expr) => call_args.push("\{pname}=\{expr}")
                   None => can_call = false
                 }
@@ -786,7 +834,13 @@ fn GenContext::emit_operations_test_file(self : GenContext) -> GeneratedFile {
           for part in parts {
             let pname = param_namer.unique(part.name)
             if required && part.required {
-              match self.emit_sample_value(part.type_, Map([]), 0) {
+              match
+                self.emit_sample_value(
+                  part.type_,
+                  Map([]),
+                  0,
+                  expected_known=true,
+                ) {
                 Some(expr) => call_args.push("\{pname}=\{expr}")
                 None => can_call = false
               }
@@ -959,11 +1013,11 @@ fn GenContext::emit_operations_test_file(self : GenContext) -> GeneratedFile {
     if self.client_uses_ws {
       out.write_string("  let dialer = @testing.MockWsDialer::new()\n")
       out.write_string(
-        "  let client = @client.\{client_name}::new(mock, base_url=\"https://api.example.test\", auth=@client.Auth::Bearer(\"test-token\"), ws_dialer=dialer as &@ws.WebSocketDialer)\n",
+        "  let client = @client.\{client_name}::new(mock, base_url=\"https://api.example.test\", auth=Bearer(\"test-token\"), ws_dialer=dialer as &@ws.WebSocketDialer)\n",
       )
     } else {
       out.write_string(
-        "  let client = @client.\{client_name}::new(mock, base_url=\"https://api.example.test\", auth=@client.Auth::Bearer(\"test-token\"))\n",
+        "  let client = @client.\{client_name}::new(mock, base_url=\"https://api.example.test\", auth=Bearer(\"test-token\"))\n",
       )
     }
     out.write_string(body_buf.to_string())

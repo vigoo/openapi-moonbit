@@ -236,19 +236,19 @@ fn emit_override_parse_header(
   match target {
     "String" => raw_expr
     "Int32" =>
-      "(match @rjson.parse_int64_text(\{raw_expr}) { Option::Some(v) if v >= -2147483648L && v <= 2147483647L => v.to_int(); _ => { let __err = \{err_name}::Decode(status=__resp.status(), message=\"invalid int32 header\", body=\{raw_expr}); raise __err } })"
+      "(match @rjson.parse_int64_text(\{raw_expr}) { Some(v) if v >= -2147483648L && v <= 2147483647L => v.to_int(); _ => { let __err = \{err_name}::Decode(status=__resp.status(), message=\"invalid int32 header\", body=\{raw_expr}); raise __err } })"
     "Int64" =>
-      "(match @rjson.parse_int64_text(\{raw_expr}) { Option::Some(v) => v; Option::None => { let __err = \{err_name}::Decode(status=__resp.status(), message=\"invalid int64 header\", body=\{raw_expr}); raise __err } })"
+      "(match @rjson.parse_int64_text(\{raw_expr}) { Some(v) => v; None => { let __err = \{err_name}::Decode(status=__resp.status(), message=\"invalid int64 header\", body=\{raw_expr}); raise __err } })"
     "UInt64" =>
-      "(match @rjson.parse_uint64_text(\{raw_expr}) { Option::Some(v) => v; Option::None => { let __err = \{err_name}::Decode(status=__resp.status(), message=\"invalid uint64 header\", body=\{raw_expr}); raise __err } })"
+      "(match @rjson.parse_uint64_text(\{raw_expr}) { Some(v) => v; None => { let __err = \{err_name}::Decode(status=__resp.status(), message=\"invalid uint64 header\", body=\{raw_expr}); raise __err } })"
     "UInt32" =>
-      "(match @rjson.parse_uint64_text(\{raw_expr}) { Option::Some(v) if v <= 4294967295UL => v.to_uint(); _ => { let __err = \{err_name}::Decode(status=__resp.status(), message=\"invalid uint32 header\", body=\{raw_expr}); raise __err } })"
+      "(match @rjson.parse_uint64_text(\{raw_expr}) { Some(v) if v <= 4294967295UL => v.to_uint(); _ => { let __err = \{err_name}::Decode(status=__resp.status(), message=\"invalid uint32 header\", body=\{raw_expr}); raise __err } })"
     "UInt16" =>
-      "(match @rjson.parse_uint64_text(\{raw_expr}) { Option::Some(v) if v <= 65535UL => v.to_int().to_uint16(); _ => { let __err = \{err_name}::Decode(status=__resp.status(), message=\"invalid uint16 header\", body=\{raw_expr}); raise __err } })"
+      "(match @rjson.parse_uint64_text(\{raw_expr}) { Some(v) if v <= 65535UL => v.to_int().to_uint16(); _ => { let __err = \{err_name}::Decode(status=__resp.status(), message=\"invalid uint16 header\", body=\{raw_expr}); raise __err } })"
     "Byte" =>
-      "(match @rjson.parse_uint64_text(\{raw_expr}) { Option::Some(v) if v <= 255UL => v.to_int().to_byte(); _ => { let __err = \{err_name}::Decode(status=__resp.status(), message=\"invalid byte header\", body=\{raw_expr}); raise __err } })"
+      "(match @rjson.parse_uint64_text(\{raw_expr}) { Some(v) if v <= 255UL => v.to_int().to_byte(); _ => { let __err = \{err_name}::Decode(status=__resp.status(), message=\"invalid byte header\", body=\{raw_expr}); raise __err } })"
     "Int16" =>
-      "(match @rjson.parse_int64_text(\{raw_expr}) { Option::Some(v) if v >= -32768L && v <= 32767L => Int16::from_int64(v); _ => { let __err = \{err_name}::Decode(status=__resp.status(), message=\"invalid int16 header\", body=\{raw_expr}); raise __err } })"
+      "(match @rjson.parse_int64_text(\{raw_expr}) { Some(v) if v >= -32768L && v <= 32767L => Int16::from_int64(v); _ => { let __err = \{err_name}::Decode(status=__resp.status(), message=\"invalid int16 header\", body=\{raw_expr}); raise __err } })"
     "Double" => emit_parse_double_header(raw_expr, err_name)
     "Bool" => emit_parse_bool_header(raw_expr, err_name)
     "Char" => emit_parse_char_header(raw_expr, err_name)
@@ -338,7 +338,10 @@ fn GenContext::emit_decode_expr(
         in_model~,
         depth=depth + 1,
       )
-      "(if \{reader_expr}.is_null() { Option::None } else { Option::Some(\{inner_dec}) })"
+      let opt_ty = render_type_expr(
+        self.field_type_expr(@ir.Optional(inner), in_model~),
+      )
+      "(if \{reader_expr}.is_null() { (None : \{opt_ty}) } else { Some(\{inner_dec}) })"
     }
     @ir.JsonValue => "\{reader_expr}.raw()"
   }
@@ -414,7 +417,7 @@ fn GenContext::emit_encode_expr(
         in_model~,
         depth=depth + 1,
       )
-      "(match \{val_expr} { Option::Some(\{v}) => \{inner_enc}; Option::None => @cjson.Json::null() })"
+      "(match \{val_expr} { Some(\{v}) => \{inner_enc}; None => @cjson.Json::null() })"
     }
     @ir.JsonValue => val_expr
   }
@@ -572,7 +575,10 @@ fn GenContext::emit_parse_header_expr(
     }
     @ir.Optional(inner) => {
       let inner_dec = self.emit_parse_header_expr(inner, raw_expr)
-      "(if \{raw_expr} == \"\" || \{raw_expr} == \"null\" { Option::None } else { Option::Some(\{inner_dec}) })"
+      let opt_ty = render_type_expr(
+        self.field_type_expr(@ir.Optional(inner), in_model=false),
+      )
+      "(if \{raw_expr} == \"\" || \{raw_expr} == \"null\" { (None : \{opt_ty}) } else { Some(\{inner_dec}) })"
     }
     _ => {
       let dec = self.emit_decode_expr(ft, "__hr", in_model=false)

@@ -144,7 +144,10 @@ fn GenContext::emit_field_decode_stmt(
       "let \{field.name} = \{reader_var}.opt_field_as(\{wire_lit}, __fr => \{inner_dec})"
     @ir.OptionalNullable =>
       if self.cfg.tri_state {
-        "let \{field.name} = match \{reader_var}.opt_field(\{wire_lit}) { Option::None => NullableField::Absent; Option::Some(__fr) => if __fr.is_null() { NullableField::Null } else { NullableField::Value(\{inner_dec}) } }"
+        let field_ty = render_type_expr(
+          self.struct_field_type(field, in_model=true),
+        )
+        "let \{field.name} : \{field_ty} = match \{reader_var}.opt_field(\{wire_lit}) { None => Absent; Some(__fr) => if __fr.is_null() { Null } else { Value(\{inner_dec}) } }"
       } else {
         "let \{field.name} = \{reader_var}.opt_field_as(\{wire_lit}, __fr => \{inner_dec})"
       }
@@ -166,19 +169,19 @@ fn GenContext::emit_field_encode_call(
     }
     @ir.RequiredNullable => {
       let enc = self.emit_encode_expr(field.type_, "__fv", in_model=true)
-      "let _ = \{obj_var}.nullable_field(\{wire_lit}, match \{value_expr} { Option::Some(__fv) => Option::Some(\{enc}); Option::None => Option::None })"
+      "let _ = \{obj_var}.nullable_field(\{wire_lit}, match \{value_expr} { Some(__fv) => Some(\{enc}); None => None })"
     }
     @ir.Optional => {
       let enc = self.emit_encode_expr(field.type_, "__fv", in_model=true)
-      "let _ = \{obj_var}.opt_field(\{wire_lit}, match \{value_expr} { Option::Some(__fv) => Option::Some(\{enc}); Option::None => Option::None })"
+      "let _ = \{obj_var}.opt_field(\{wire_lit}, match \{value_expr} { Some(__fv) => Some(\{enc}); None => None })"
     }
     @ir.OptionalNullable =>
       if self.cfg.tri_state {
         let enc = self.emit_encode_expr(field.type_, "__fv", in_model=true)
-        "match \{value_expr} { NullableField::Absent => (); NullableField::Null => { let _ = \{obj_var}.nullable_field(\{wire_lit}, Option::None) }; NullableField::Value(__fv) => { let _ = \{obj_var}.field(\{wire_lit}, \{enc}) } }"
+        "match \{value_expr} { Absent => (); Null => { let _ = \{obj_var}.nullable_field(\{wire_lit}, None) }; Value(__fv) => { let _ = \{obj_var}.field(\{wire_lit}, \{enc}) } }"
       } else {
         let enc = self.emit_encode_expr(field.type_, "__fv", in_model=true)
-        "let _ = \{obj_var}.opt_field(\{wire_lit}, match \{value_expr} { Option::Some(__fv) => Option::Some(\{enc}); Option::None => Option::None })"
+        "let _ = \{obj_var}.opt_field(\{wire_lit}, match \{value_expr} { Some(__fv) => Some(\{enc}); None => None })"
       }
   }
 }
@@ -290,7 +293,7 @@ fn GenContext::emit_record_def(
             @doc.FnParam::defaulted(
               f.name,
               self.struct_field_type(f, in_model=true),
-              "NullableField::Absent",
+              "Absent",
             ),
           )
         _ => opt_params.push(@doc.FnParam::optional(f.name, base_ty))
@@ -814,7 +817,7 @@ fn GenContext::emit_record_validator(
     used_self = true
     let joined = checks.join("\n  ")
     let inner_body = if inner_optional {
-      "match __v_opt {\n  Option::Some(__v) => {\n    \{joined}\n  }\n  Option::None => ()\n}"
+      "match __v_opt {\n  Some(__v) => {\n    \{joined}\n  }\n  None => ()\n}"
     } else {
       joined
     }
@@ -824,11 +827,11 @@ fn GenContext::emit_record_validator(
         lines.push("{\n  let \{bind_name} = self.\{f.name}\n  \{inner_body}\n}")
       @ir.OptionalNullable if self.cfg.tri_state =>
         lines.push(
-          "match self.\{f.name} {\n  NullableField::Value(\{bind_name}) => {\n    \{inner_body}\n  }\n  _ => ()\n}",
+          "match self.\{f.name} {\n  Value(\{bind_name}) => {\n    \{inner_body}\n  }\n  _ => ()\n}",
         )
       _ =>
         lines.push(
-          "match self.\{f.name} {\n  Option::Some(\{bind_name}) => {\n    \{inner_body}\n  }\n  Option::None => ()\n}",
+          "match self.\{f.name} {\n  Some(\{bind_name}) => {\n    \{inner_body}\n  }\n  None => ()\n}",
         )
     }
   }
@@ -902,10 +905,10 @@ fn GenContext::emit_string_enum_def(
   // `to_wire` helper for parameter serialization and `ToJson`
   let wire_arms : Array[String] = []
   for v in e.variants {
-    wire_arms.push("\{type_name}::\{v.name} => \{mbt_string_lit(v.wire)}")
+    wire_arms.push("\{v.name} => \{mbt_string_lit(v.wire)}")
   }
   match e.unknown_variant {
-    Some(unk) => wire_arms.push("\{type_name}::\{unk}(raw) => raw")
+    Some(unk) => wire_arms.push("\{unk}(raw) => raw")
     None => ()
   }
   file.push(
@@ -927,10 +930,10 @@ fn GenContext::emit_string_enum_def(
   // FromJson
   let from_arms : Array[String] = []
   for v in e.variants {
-    from_arms.push("\{mbt_string_lit(v.wire)} => \{type_name}::\{v.name}")
+    from_arms.push("\{mbt_string_lit(v.wire)} => \{v.name}")
   }
   match e.unknown_variant {
-    Some(unk) => from_arms.push("other => \{type_name}::\{unk}(other)")
+    Some(unk) => from_arms.push("other => \{unk}(other)")
     None =>
       from_arms.push(
         "other => {\n  let err = r.error(\"unknown \{type_name} value: \" + other)\n  raise err\n}",
@@ -1023,7 +1026,7 @@ fn GenContext::emit_tagged_enum_def(
   for v in u.variants {
     let tag_lit = mbt_string_lit(v.wire_tag)
     match v.payload {
-      @ir.Unit => dec_arms.push("\{tag_lit} => \{type_name}::\{v.name}")
+      @ir.Unit => dec_arms.push("\{tag_lit} => \{v.name}")
       @ir.NewType(ft) => {
         let dec = match self.resolve_alias(ft) {
           @ir.MapTo(inner) => {
@@ -1037,24 +1040,24 @@ fn GenContext::emit_tagged_enum_def(
           }
           _ => self.emit_decode_expr(ft, r_var, in_model=true)
         }
-        dec_arms.push("\{tag_lit} => \{type_name}::\{v.name}(\{dec})")
+        dec_arms.push("\{tag_lit} => \{v.name}(\{dec})")
       }
       @ir.Fields(fs) =>
         if fs.is_empty() {
-          dec_arms.push("\{tag_lit} => \{type_name}::\{v.name}")
+          dec_arms.push("\{tag_lit} => \{v.name}")
         } else {
           let stmts : Array[String] = []
           for f in fs {
             stmts.push(self.emit_field_decode_stmt(f, r_var))
           }
           let args = fs.map(f => "\{f.name}~").join(", ")
-          stmts.push("\{type_name}::\{v.name}(\{args})")
+          stmts.push("\{v.name}(\{args})")
           dec_arms.push("\{tag_lit} => {\n" + stmts.join("\n") + "\n}")
         }
     }
   }
   match u.unknown_variant {
-    Some(unk) => dec_arms.push("_ => \{type_name}::\{unk}(\{r_var}.raw())")
+    Some(unk) => dec_arms.push("_ => \{unk}(\{r_var}.raw())")
     None =>
       dec_arms.push(
         "other => {\n  let __err = \{r_var}.error(\"unknown \{type_name} tag: \" + other)\n  raise __err\n}",
@@ -1072,18 +1075,18 @@ fn GenContext::emit_tagged_enum_def(
     match v.payload {
       @ir.Unit =>
         enc_arms.push(
-          "\{type_name}::\{v.name} => @rjson.ObjectBuilder::new().field(\{tag_prop_lit}, @rjson.write_string(\{tag_lit})).build()",
+          "\{v.name} => @rjson.ObjectBuilder::new().field(\{tag_prop_lit}, @rjson.write_string(\{tag_lit})).build()",
         )
       @ir.NewType(ft) => {
         let enc = self.emit_encode_expr(ft, "__payload", in_model=true)
         enc_arms.push(
-          "\{type_name}::\{v.name}(__payload) => @rjson.ObjectBuilder::new().merge_object(\{enc}).field(\{tag_prop_lit}, @rjson.write_string(\{tag_lit})).build()",
+          "\{v.name}(__payload) => @rjson.ObjectBuilder::new().merge_object(\{enc}).field(\{tag_prop_lit}, @rjson.write_string(\{tag_lit})).build()",
         )
       }
       @ir.Fields(fs) =>
         if fs.is_empty() {
           enc_arms.push(
-            "\{type_name}::\{v.name} => @rjson.ObjectBuilder::new().field(\{tag_prop_lit}, @rjson.write_string(\{tag_lit})).build()",
+            "\{v.name} => @rjson.ObjectBuilder::new().field(\{tag_prop_lit}, @rjson.write_string(\{tag_lit})).build()",
           )
         } else {
           let pat_args = fs.map(f => "\{f.name}~").join(", ")
@@ -1099,15 +1102,13 @@ fn GenContext::emit_tagged_enum_def(
           }
           lines.push("\{obj_var}.build()")
           enc_arms.push(
-            "\{type_name}::\{v.name}(\{pat_args}) => {\n" +
-            lines.join("\n") +
-            "\n}",
+            "\{v.name}(\{pat_args}) => {\n" + lines.join("\n") + "\n}",
           )
         }
     }
   }
   match u.unknown_variant {
-    Some(unk) => enc_arms.push("\{type_name}::\{unk}(raw) => raw")
+    Some(unk) => enc_arms.push("\{unk}(raw) => raw")
     None => ()
   }
   let to_body = "match self {\n" + enc_arms.join("\n") + "\n}"
@@ -1178,10 +1179,10 @@ fn GenContext::emit_externally_tagged_enum_def(
       let (v, ft) = entry
       let tag_lit = mbt_string_lit(v.wire_tag)
       let dec = self.emit_decode_expr(ft, "__vr", in_model=true)
-      obj_arms.push("\{tag_lit} => \{type_name}::\{v.name}(\{dec})")
+      obj_arms.push("\{tag_lit} => \{v.name}(\{dec})")
     }
     match u.unknown_variant {
-      Some(unk) => obj_arms.push("_ => \{type_name}::\{unk}(__r.raw())")
+      Some(unk) => obj_arms.push("_ => \{unk}(__r.raw())")
       None =>
         obj_arms.push(
           "other => {\n  let __err = __r.error(\"unknown \{type_name} tag: \" + other)\n  raise __err\n}",
@@ -1193,7 +1194,7 @@ fn GenContext::emit_externally_tagged_enum_def(
   let from_body = if obj_variants.is_empty() && unit_variants.is_empty() {
     match u.unknown_variant {
       Some(unk) =>
-        "let __r = @rjson.JsonReader::new(json, path)\n\{type_name}::\{unk}(__r.raw())"
+        "let __r = @rjson.JsonReader::new(json, path)\n\{unk}(__r.raw())"
       None =>
         "let __r = @rjson.JsonReader::new(json, path)\nlet __err = __r.error(\"no variants for \{type_name}\")\nraise __err"
     }
@@ -1203,10 +1204,10 @@ fn GenContext::emit_externally_tagged_enum_def(
     let unit_arms : Array[String] = []
     for v in unit_variants {
       let tag_lit = mbt_string_lit(v.wire_tag)
-      unit_arms.push("\{tag_lit} => \{type_name}::\{v.name}")
+      unit_arms.push("\{tag_lit} => \{v.name}")
     }
     match u.unknown_variant {
-      Some(unk) => unit_arms.push("_ => \{type_name}::\{unk}(__r.raw())")
+      Some(unk) => unit_arms.push("_ => \{unk}(__r.raw())")
       None =>
         unit_arms.push(
           "other => {\n  let __err = __r.error(\"unknown \{type_name} tag: \" + other)\n  raise __err\n}",
@@ -1218,28 +1219,28 @@ fn GenContext::emit_externally_tagged_enum_def(
   } else {
     let str_arm = if unit_variants.is_empty() {
       match u.unknown_variant {
-        Some(unk) => "@cjson.String(_) => \{type_name}::\{unk}(__r.raw())"
+        Some(unk) => "String(_) => \{unk}(__r.raw())"
         None =>
-          "@cjson.String(_) => {\n  let __err = __r.error(\"expected single-key object for \{type_name}\")\n  raise __err\n}"
+          "String(_) => {\n  let __err = __r.error(\"expected single-key object for \{type_name}\")\n  raise __err\n}"
       }
     } else {
       let unit_arms : Array[String] = []
       for v in unit_variants {
         let tag_lit = mbt_string_lit(v.wire_tag)
-        unit_arms.push("\{tag_lit} => \{type_name}::\{v.name}")
+        unit_arms.push("\{tag_lit} => \{v.name}")
       }
       match u.unknown_variant {
-        Some(unk) => unit_arms.push("_ => \{type_name}::\{unk}(__r.raw())")
+        Some(unk) => unit_arms.push("_ => \{unk}(__r.raw())")
         None =>
           unit_arms.push(
             "other => {\n  let __err = __r.error(\"unknown \{type_name} tag: \" + other)\n  raise __err\n}",
           )
       }
       let unit_arms_str = unit_arms.join("\n")
-      "@cjson.String(__tag) =>\n  match __tag {\n    \{unit_arms_str}\n  }"
+      "String(__tag) =>\n  match __tag {\n    \{unit_arms_str}\n  }"
     }
     let obj_block = build_obj_match()
-    "let __r = @rjson.JsonReader::new(json, path)\nmatch __r.raw() {\n  \{str_arm}\n  @cjson.Object(_) =>\n    \{obj_block}\n  _ => {\n    let __err = __r.error(\"expected string or single-key object for \{type_name}\")\n    raise __err\n  }\n}"
+    "let __r = @rjson.JsonReader::new(json, path)\nmatch __r.raw() {\n  \{str_arm}\n  Object(_) =>\n    \{obj_block}\n  _ => {\n    let __err = __r.error(\"expected string or single-key object for \{type_name}\")\n    raise __err\n  }\n}"
   }
   file.push(make_from_json_impl(type_name, from_body))
 
@@ -1248,20 +1249,17 @@ fn GenContext::emit_externally_tagged_enum_def(
   for v in u.variants {
     let tag_lit = mbt_string_lit(v.wire_tag)
     match v.payload {
-      None =>
-        enc_arms.push(
-          "\{type_name}::\{v.name} => @rjson.write_string(\{tag_lit})",
-        )
+      None => enc_arms.push("\{v.name} => @rjson.write_string(\{tag_lit})")
       Some(ft) => {
         let enc = self.emit_encode_expr(ft, "__payload", in_model=true)
         enc_arms.push(
-          "\{type_name}::\{v.name}(__payload) => @rjson.ObjectBuilder::new().field(\{tag_lit}, \{enc}).build()",
+          "\{v.name}(__payload) => @rjson.ObjectBuilder::new().field(\{tag_lit}, \{enc}).build()",
         )
       }
     }
   }
   match u.unknown_variant {
-    Some(unk) => enc_arms.push("\{type_name}::\{unk}(raw) => raw")
+    Some(unk) => enc_arms.push("\{unk}(raw) => raw")
     None => ()
   }
   let to_body = "match self {\n" + enc_arms.join("\n") + "\n}"
@@ -1314,14 +1312,12 @@ fn GenContext::emit_untagged_enum_def(
   }
   for v in fallible {
     let dec = self.emit_decode_expr(v.type_, "__r", in_model=true)
-    lines.push(
-      "try { return \{type_name}::\{v.name}(\{dec}) } catch { _ => () }",
-    )
+    lines.push("try { return \{v.name}(\{dec}) } catch { _ => () }")
   }
   match infallible {
     [first, ..] => {
       let dec = self.emit_decode_expr(first.type_, "__r", in_model=true)
-      lines.push("return \{type_name}::\{first.name}(\{dec})")
+      lines.push("return \{first.name}(\{dec})")
     }
     [] => {
       lines.push(
@@ -1335,7 +1331,7 @@ fn GenContext::emit_untagged_enum_def(
   let enc_arms : Array[String] = []
   for v in u.variants {
     let enc = self.emit_encode_expr(v.type_, "val", in_model=true)
-    enc_arms.push("\{type_name}::\{v.name}(val) => \{enc}")
+    enc_arms.push("\{v.name}(val) => \{enc}")
   }
   for
     it in make_to_json_impl(
