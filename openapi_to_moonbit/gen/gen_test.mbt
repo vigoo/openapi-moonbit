@@ -668,3 +668,83 @@ test "generated code omits redundant type and package qualifiers (issue #3)" {
   let ops_test_src = find_file(proj, "gentests/operations_test.mbt")
   assert_true(ops_test_src.contains("auth=Bearer(\"test-token\")"))
 }
+
+///|
+test "emit_tests enables wasm target in gentests and documents Testing in README (issue #4)" {
+  let cfg : @config.GeneratorConfig = {
+    ..@config.GeneratorConfig::default(module_name="vigoo/issue4_async"),
+    emit_tests: true,
+  }
+  let loaded = @spec.load_yaml(sample_spec)
+  assert_eq(loaded.diags.has_errors(), false)
+  let ir = @ir.build_ir(loaded, options=cfg.to_ir_options())
+  assert_eq(ir.diags().has_errors(), false)
+  let proj = @gen.generate(sample_spec, ir, cfg)
+
+  let pkg_src = find_file(proj, "gentests/moon.pkg")
+  assert_true(pkg_src.contains("supported_targets = \"native+js+wasm\""))
+  assert_eq(pkg_src.contains("supported_targets = \"native+js\""), false)
+  assert_true(pkg_src.contains("\"moonbitlang/core/async\""))
+  assert_true(pkg_src.contains("\"allow-experimental-packages\""))
+
+  let readme = find_file(proj, "README.mbt.md")
+  assert_true(readme.contains("## Testing"))
+  assert_true(readme.contains("moon test\n"))
+  assert_true(readme.contains("moon test --target native"))
+  assert_true(readme.contains("moon test --target js"))
+  assert_true(readme.contains("moon test --target wasm"))
+  assert_true(readme.contains("wasm-gc"))
+}
+
+///|
+test "emit_tests sync-only gentests omits supported_targets and ignores alias strings in examples/headers (issue #4)" {
+  let sync_only_spec =
+    #|openapi: "3.0.3"
+    #|info:
+    #|  title: Models Only API
+    #|  version: "1.0.0"
+    #|paths: {}
+    #|components:
+    #|  schemas:
+    #|    Note:
+    #|      type: object
+    #|      required: [text]
+    #|      properties:
+    #|        text:
+    #|          type: string
+    #|          example: "Contact @client.admin, @ws.ops, @uuid.gen for async test "
+    #|      example:
+    #|        text: "Contact @client.admin, @ws.ops, @uuid.gen for async test "
+  let cfg : @config.GeneratorConfig = {
+    ..@config.GeneratorConfig::default(module_name="vigoo/issue4_sync"),
+    license_header: ["See @ws.example.com and @uuid.example.com"],
+    emit_tests: true,
+  }
+  let loaded = @spec.load_yaml(sync_only_spec)
+  assert_eq(loaded.diags.has_errors(), false)
+  let ir = @ir.build_ir(loaded, options=cfg.to_ir_options())
+  assert_eq(ir.diags().has_errors(), false)
+  let proj = @gen.generate(sync_only_spec, ir, cfg)
+
+  let pkg_src = find_file(proj, "gentests/moon.pkg")
+  assert_eq(pkg_src.contains("supported_targets"), false)
+  assert_eq(pkg_src.contains("moonbitlang/core/async"), false)
+  assert_eq(pkg_src.contains("allow-experimental-packages"), false)
+  assert_eq(pkg_src.contains("\"vigoo/issue4_sync\""), false)
+  assert_eq(pkg_src.contains("openapi_client_runtime/ws"), false)
+  assert_eq(pkg_src.contains("moonbitlang/x/uuid"), false)
+
+  let readme = find_file(proj, "README.mbt.md")
+  assert_true(readme.contains("## Testing"))
+  assert_true(readme.contains("moon test --target wasm-gc"))
+  assert_eq(readme.contains("\n\n\n"), false)
+
+  // Without emit_tests, README omits the Testing section
+  let no_tests_cfg : @config.GeneratorConfig = {
+    ..@config.GeneratorConfig::default(module_name="vigoo/issue4_notests"),
+    emit_tests: false,
+  }
+  let no_tests_proj = @gen.generate(sync_only_spec, ir, no_tests_cfg)
+  let no_tests_readme = find_file(no_tests_proj, "README.mbt.md")
+  assert_eq(no_tests_readme.contains("## Testing"), false)
+}

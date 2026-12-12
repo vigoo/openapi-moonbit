@@ -646,21 +646,29 @@ async test "Phase 7 kitchen-sink generated client compiles on all targets and pa
     )
   }
 
-  // 2. Run the generated gentests/ suite on native
-  let (tst_code, tst_out, tst_err) = exec_cmd(
-    "moon",
-    ["test", "--target", "native", "phase7_client/gentests"],
-    cwd=work_dir,
-  )
-  ignore(exec_cmd("rm", ["-rf", work_dir]))
-  if tst_code != 0 {
-    fail(
-      "moon test on generated Phase 7 client failed:\nstdout:\n" +
-      tst_out +
-      "\nstderr:\n" +
-      tst_err,
-    )
+  // 2. Run the generated gentests/ suite on native AND bare default wasm target
+  for
+    cmd_args in [
+      ["test", "--target", "native", "phase7_client/gentests"],
+      ["test", "phase7_client/gentests"],
+    ] {
+    let (tst_code, tst_out, tst_err) = exec_cmd("moon", cmd_args, cwd=work_dir)
+    let combined = tst_out + "\n" + tst_err
+    if tst_code != 0 ||
+      combined.contains("Total tests: 0") ||
+      combined.contains("no test entry found") {
+      ignore(exec_cmd("rm", ["-rf", work_dir]))
+      fail(
+        "moon " +
+        cmd_args.join(" ") +
+        " on generated Phase 7 client failed:\nstdout:\n" +
+        tst_out +
+        "\nstderr:\n" +
+        tst_err,
+      )
+    }
   }
+  ignore(exec_cmd("rm", ["-rf", work_dir]))
 }
 
 ///|
@@ -1612,4 +1620,273 @@ async test "generated clients compile with zero Warning [0073] under +unnecessar
     }
   }
   ignore(exec_cmd("rm", ["-rf", work_dir]))
+}
+
+///|
+async test "bare moon test runs gentests on default wasm target for --emit-tests clients (issue #4)" {
+  let (pwd_code, pwd_out, _) = exec_cmd("pwd", [])
+  assert_eq(pwd_code, 0)
+  let cwd = pwd_out.trim().to_owned()
+  let repo_root = if @fs.path_exists(cwd + "/openapi_client_runtime/moon.mod") {
+    cwd
+  } else if @fs.path_exists(cwd + "/../openapi_client_runtime/moon.mod") {
+    cwd + "/.."
+  } else {
+    fail("could not locate workspace root from " + cwd)
+  }
+  let work_dir = "/tmp/openapi_moonbit_issue4_e2e_test"
+  ignore(exec_cmd("rm", ["-rf", work_dir]))
+  @cli.ensure_dir_recursive(work_dir)
+  defer @async.protect_from_cancel(() => {
+    ignore(exec_cmd("rm", ["-rf", work_dir]))
+  })
+
+  let spec_path = work_dir + "/spec.yaml"
+  let spec_yaml =
+    #|openapi: "3.0.3"
+    #|info:
+    #|  title: Issue 4 Test API
+    #|  version: "1.0.0"
+    #|paths:
+    #|  /items/{id}:
+    #|    get:
+    #|      operationId: getItem
+    #|      tags: [Items]
+    #|      parameters:
+    #|        - name: id
+    #|          in: path
+    #|          required: true
+    #|          schema:
+    #|            type: string
+    #|            format: uuid
+    #|      responses:
+    #|        "200":
+    #|          description: ok
+    #|          content:
+    #|            application/json:
+    #|              schema:
+    #|                $ref: "#/components/schemas/Item"
+    #|components:
+    #|  schemas:
+    #|    Item:
+    #|      type: object
+    #|      required: [id, createdAt]
+    #|      properties:
+    #|        id:
+    #|          type: string
+    #|          format: uuid
+    #|          example: "550e8400-e29b-41d4-a716-446655440000"
+    #|        createdAt:
+    #|          type: string
+    #|          format: date-time
+    #|          example: "2026-01-01T00:00:00Z"
+    #|        label:
+    #|          type: string
+    #|          example: "widget"
+    #|      example:
+    #|        id: "550e8400-e29b-41d4-a716-446655440000"
+    #|        createdAt: "2026-01-01T00:00:00Z"
+    #|        label: "widget"
+  @fs.write_string_to_file(spec_path, spec_yaml)
+
+  let sync_spec_path = work_dir + "/sync_spec.yaml"
+  let sync_spec_yaml =
+    #|openapi: "3.0.3"
+    #|info:
+    #|  title: Sync Models API
+    #|  version: "1.0.0"
+    #|paths: {}
+    #|components:
+    #|  schemas:
+    #|    Note:
+    #|      type: object
+    #|      required: [body]
+    #|      properties:
+    #|        body:
+    #|          type: string
+    #|          example: "Contact @client.admin, @ws.ops, @uuid.gen for async test "
+    #|      example:
+    #|        body: "Contact @client.admin, @ws.ops, @uuid.gen for async test "
+  @fs.write_string_to_file(sync_spec_path, sync_spec_yaml)
+
+  let out_async = work_dir + "/issue4_async"
+  let out_sync = work_dir + "/issue4_sync"
+  let (g1, gl1) = @cli.run_with_args([
+    "generate", "--spec", spec_path, "--out", out_async, "--module", "acme/issue4_async",
+    "--emit-tests",
+  ])
+  if g1 != 0 {
+    fail("generate issue4_async failed: " + gl1.join("\n"))
+  }
+  let g1_text = gl1.join("\n")
+  assert_true(g1_text.contains("moon test"))
+  assert_true(g1_text.contains("--target native"))
+
+  let (g2, gl2) = @cli.run_with_args([
+    "generate", "--spec", sync_spec_path, "--out", out_sync, "--module", "acme/issue4_sync",
+    "--emit-tests",
+  ])
+  if g2 != 0 {
+    fail("generate issue4_sync failed: " + gl2.join("\n"))
+  }
+  assert_true(
+    gl2.join("\n").contains("all targets supported: wasm, wasm-gc, native, js"),
+  )
+
+  // Verify zero drift under `check` and canonical `moon fmt --check`
+  let (ck1, ckl1) = @cli.run_with_args([
+    "check", "--spec", spec_path, "--out", out_async, "--module", "acme/issue4_async",
+    "--emit-tests",
+  ])
+  if ck1 != 0 {
+    fail("check issue4_async failed: " + ckl1.join("\n"))
+  }
+  let (ck2, ckl2) = @cli.run_with_args([
+    "check", "--spec", sync_spec_path, "--out", out_sync, "--module", "acme/issue4_sync",
+    "--emit-tests",
+  ])
+  if ck2 != 0 {
+    fail("check issue4_sync failed: " + ckl2.join("\n"))
+  }
+
+  @fs.write_string_to_file(
+    work_dir + "/moon.work",
+    "members = [\n  \"./openapi_client_runtime\",\n  \"./issue4_async\",\n  \"./issue4_sync\",\n]\n",
+  )
+  let (ln1, _, ln1_err) = exec_cmd("ln", [
+    "-s",
+    repo_root + "/openapi_client_runtime",
+    work_dir + "/openapi_client_runtime",
+  ])
+  if ln1 != 0 {
+    ignore(exec_cmd("rm", ["-rf", work_dir]))
+    fail("ln runtime failed: " + ln1_err)
+  }
+  if @fs.path_exists(repo_root + "/.mooncakes") {
+    let (ln2, _, ln2_err) = exec_cmd("ln", [
+      "-s",
+      repo_root + "/.mooncakes",
+      work_dir + "/.mooncakes",
+    ])
+    if ln2 != 0 {
+      ignore(exec_cmd("rm", ["-rf", work_dir]))
+      fail("ln .mooncakes failed: " + ln2_err)
+    }
+  }
+
+  // 1. Canonical formatting check and type-check across all targets with --deny-warn
+  let (fmt_code, fmt_out, fmt_err) = exec_cmd(
+    "moon",
+    ["fmt", "--check"],
+    cwd=work_dir,
+  )
+  if fmt_code != 0 {
+    fail(
+      "moon fmt --check failed:\nstdout:\n" + fmt_out + "\nstderr:\n" + fmt_err,
+    )
+  }
+  let (chk_code, chk_out, chk_err) = exec_cmd(
+    "moon",
+    ["check", "--target", "all", "--deny-warn"],
+    cwd=work_dir,
+  )
+  if chk_code != 0 {
+    fail(
+      "moon check --target all failed:\nstdout:\n" +
+      chk_out +
+      "\nstderr:\n" +
+      chk_err,
+    )
+  }
+
+  // 2. Bare `moon test` (no `--target`) must execute gentests on the default wasm target
+  let (bare_code, bare_out, bare_err) = exec_cmd(
+    "moon",
+    ["test", "issue4_async/gentests"],
+    cwd=work_dir,
+  )
+  let bare_combined = bare_out + "\n" + bare_err
+  if bare_code != 0 ||
+    bare_combined.contains("Total tests: 0") ||
+    bare_combined.contains("no test entry found") ||
+    !bare_combined.contains("Total tests: 2, passed: 2, failed: 0") {
+    fail(
+      "bare `moon test` on issue4_async/gentests did not execute gentests:\nstdout:\n" +
+      bare_out +
+      "\nstderr:\n" +
+      bare_err,
+    )
+  }
+
+  // Also verify bare `moon test --verbose` invoked inside the generated module directory
+  let (dir_code, dir_out, dir_err) = exec_cmd(
+    "moon",
+    ["test", "--verbose"],
+    cwd=out_async,
+  )
+  let dir_combined = dir_out + "\n" + dir_err
+  if dir_code != 0 ||
+    !dir_combined.contains(
+      "[acme/issue4_async] test gentests/examples_test.mbt",
+    ) ||
+    !dir_combined.contains(
+      "[acme/issue4_async] test gentests/operations_test.mbt",
+    ) {
+    fail(
+      "bare `moon test --verbose` in issue4_async did not execute gentests:\nstdout:\n" +
+      dir_out +
+      "\nstderr:\n" +
+      dir_err,
+    )
+  }
+
+  // 3. Explicit `--target native` executes gentests and `--target js --build-only` compiles
+  let (nat_code, nat_out, nat_err) = exec_cmd(
+    "moon",
+    ["test", "--target", "native", "issue4_async/gentests"],
+    cwd=work_dir,
+  )
+  let nat_combined = nat_out + "\n" + nat_err
+  if nat_code != 0 ||
+    !nat_combined.contains("Total tests: 2, passed: 2, failed: 0") {
+    fail(
+      "`moon test --target native` in issue4_async failed:\nstdout:\n" +
+      nat_out +
+      "\nstderr:\n" +
+      nat_err,
+    )
+  }
+  let (js_code, js_out, js_err) = exec_cmd(
+    "moon",
+    ["test", "--target", "js", "--build-only", "issue4_async/gentests"],
+    cwd=work_dir,
+  )
+  if js_code != 0 {
+    fail(
+      "`moon test --target js --build-only` in issue4_async failed:\nstdout:\n" +
+      js_out +
+      "\nstderr:\n" +
+      js_err,
+    )
+  }
+
+  // 4. Sync-only client runs bare `moon test` AND `--target wasm-gc`
+  for
+    cmd_args in [
+      ["test", "issue4_sync/gentests"],
+      ["test", "--target", "wasm-gc", "issue4_sync/gentests"],
+    ] {
+    let (sc, sout, serr) = exec_cmd("moon", cmd_args, cwd=work_dir)
+    let combined = sout + "\n" + serr
+    if sc != 0 || !combined.contains("Total tests: 1, passed: 1, failed: 0") {
+      fail(
+        "sync-only client test failed for args " +
+        cmd_args.join(" ") +
+        ":\nstdout:\n" +
+        sout +
+        "\nstderr:\n" +
+        serr,
+      )
+    }
+  }
 }
