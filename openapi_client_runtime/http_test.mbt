@@ -166,3 +166,46 @@ test "parse_retry_after_ms parses valid seconds and rejects non-numeric" {
   assert_eq(@openapi_client_runtime.parse_retry_after_ms("abc"), None)
   assert_eq(@openapi_client_runtime.parse_retry_after_ms(""), None)
 }
+
+///|
+test "TransportError implements Show and to_string with human-readable messages" {
+  let net = @openapi_client_runtime.TransportError::Network(
+    "connection refused",
+  )
+  let net_empty = @openapi_client_runtime.TransportError::Network("")
+  let inv = @openapi_client_runtime.TransportError::InvalidUrl("bad scheme")
+  let inv_empty = @openapi_client_runtime.TransportError::InvalidUrl("")
+  let proto = @openapi_client_runtime.TransportError::Protocol("unexpected EOF")
+  let proto_empty = @openapi_client_runtime.TransportError::Protocol("")
+  let timeout = @openapi_client_runtime.TransportError::Timeout
+  let cancelled = @openapi_client_runtime.TransportError::Cancelled
+
+  assert_eq(net.to_string(), "Network error: connection refused")
+  assert_eq(
+    "Request failed: \{net}",
+    "Request failed: Network error: connection refused",
+  )
+  assert_eq(net_empty.to_string(), "Network error")
+
+  assert_eq(inv.to_string(), "Invalid URL: bad scheme")
+  assert_eq("Request failed: \{inv}", "Request failed: Invalid URL: bad scheme")
+  assert_eq(inv_empty.to_string(), "Invalid URL")
+
+  assert_eq(proto.to_string(), "Protocol error: unexpected EOF")
+  assert_eq(
+    "Request failed: \{proto}",
+    "Request failed: Protocol error: unexpected EOF",
+  )
+  assert_eq(proto_empty.to_string(), "Protocol error")
+
+  assert_eq(timeout.to_string(), "Request timed out")
+  assert_eq("Request failed: \{timeout}", "Request failed: Request timed out")
+
+  assert_eq(cancelled.to_string(), "Request cancelled")
+  assert_eq("Request failed: \{cancelled}", "Request failed: Request cancelled")
+
+  // Erased `Error` value also dispatches to `TransportError`'s `Show` impl
+  let erased : Error = timeout
+  assert_eq(erased.to_string(), "Request timed out")
+  assert_eq("Erased: \{erased}", "Erased: Request timed out")
+}

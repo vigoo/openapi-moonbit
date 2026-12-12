@@ -359,6 +359,38 @@ pub(all) suberror TransportError {
 }
 
 ///|
+pub impl Show for TransportError with fn output(self, logger) {
+  match self {
+    Network(msg) =>
+      if msg.is_empty() {
+        logger.write_string("Network error")
+      } else {
+        logger.write_string("Network error: ")
+        logger.write_string(msg)
+      }
+    InvalidUrl(msg) =>
+      if msg.is_empty() {
+        logger.write_string("Invalid URL")
+      } else {
+        logger.write_string("Invalid URL: ")
+        logger.write_string(msg)
+      }
+    Protocol(msg) =>
+      if msg.is_empty() {
+        logger.write_string("Protocol error")
+      } else {
+        logger.write_string("Protocol error: ")
+        logger.write_string(msg)
+      }
+    Timeout => logger.write_string("Request timed out")
+    Cancelled => logger.write_string("Request cancelled")
+  }
+}
+
+///|
+pub extend TransportError with Show::{to_string}
+
+///|
 /// The sans-IO HTTP transport contract. Implementations perform one exchange
 /// per call: send the request, buffer the response body, and return it.
 /// Non-2xx HTTP statuses MUST be returned as `Response`, not raised.

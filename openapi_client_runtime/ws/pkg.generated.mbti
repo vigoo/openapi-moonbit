@@ -17,6 +17,8 @@ pub(all) suberror WsError {
   Io(String)
   Cancelled
 }
+pub fn WsError::to_string(Self) -> String
+pub impl Show for WsError
 
 // Types and methods
 #derive(Eq, @debug.Debug)
