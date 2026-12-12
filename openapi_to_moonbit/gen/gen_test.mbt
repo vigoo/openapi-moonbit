@@ -225,9 +225,7 @@ test "generate is byte-deterministic and produces expected project layout, deriv
   let err_src = find_file(p1, "error.mbt")
   assert_true(err_src.contains("pub impl Show for ApiError with fn output"))
   assert_true(err_src.contains("pub extend ApiError with Show::{ to_string }"))
-  assert_true(
-    err_src.contains("ApiError::WebSocket(err) => logger.write_object(err)"),
-  )
+  assert_true(err_src.contains("WebSocket(err) => logger.write_object(err)"))
 
   // Verify operations: header-wrapped GetPetResponse, multi-status CreatePetResult,
   // multipart upload, and 101 WebSocket dialer routing
@@ -380,7 +378,7 @@ test "tri-state, format_overrides, renames, split threshold, closed enums, Encod
   assert_true(
     custom_err.contains("pub extend RichClientError with Show::{ to_string }"),
   )
-  assert_true(custom_err.contains("RichClientError::Transport(err)"))
+  assert_true(custom_err.contains("Transport(err) => logger.write_object(err)"))
 }
 
 ///|
@@ -530,9 +528,7 @@ test "optional non-string response headers treat empty and null as None" {
   // Optional boolean header guards against "" and "null"
   assert_true(ops.contains("__raw_hdr != \"\" && __raw_hdr != \"null\""))
   // Plain String optional header still accepts any raw header string
-  assert_true(
-    ops.contains("Option::Some(__raw_hdr) => Option::Some(__raw_hdr)"),
-  )
+  assert_true(ops.contains("Some(__raw_hdr) => Some(__raw_hdr)"))
 }
 
 ///|
@@ -614,4 +610,61 @@ test "multi-status streaming result enum omits #derive(Debug)" {
     ops.contains("#derive(Debug)\npub(all) enum WatchEventsResult"),
     false,
   )
+}
+
+///|
+test "generated code omits redundant type and package qualifiers (issue #3)" {
+  let cfg : @config.GeneratorConfig = {
+    ..@config.GeneratorConfig::default(module_name="vigoo/w73_unit"),
+    open_string_enums: true,
+    tri_state: true,
+    emit_validators: true,
+    emit_typed_errors: true,
+    emit_tests: true,
+  }
+  let loaded = @spec.load_yaml(sample_spec)
+  assert_eq(loaded.diags.has_errors(), false)
+  let ir = @ir.build_ir(loaded, options=cfg.to_ir_options())
+  assert_eq(ir.diags().has_errors(), false)
+  let proj = @gen.generate(sample_spec, ir, cfg)
+
+  for f in proj.files {
+    if !f.path.has_suffix(".mbt") {
+      continue
+    }
+    assert_eq(f.content.contains("Option::"), false)
+    assert_eq(f.content.contains("Auth::None"), false)
+    assert_eq(f.content.contains("Auth::Bearer"), false)
+    assert_eq(f.content.contains("Auth::Basic"), false)
+    assert_eq(f.content.contains("Auth::ApiKey"), false)
+    assert_eq(f.content.contains("Auth::Combined"), false)
+    assert_eq(f.content.contains("NullableField::"), false)
+    assert_eq(f.content.contains("@encoding.MissingPathParam"), false)
+    assert_eq(f.content.contains("@encoding.InvalidValue"), false)
+    assert_eq(f.content.contains("@encoding.PathStyle::"), false)
+    assert_eq(f.content.contains("@encoding.QueryStyle::"), false)
+    assert_eq(f.content.contains("@cjson.String("), false)
+    assert_eq(f.content.contains("@cjson.Object("), false)
+  }
+
+  let cfg_src = find_file(proj, "config.mbt")
+  assert_true(cfg_src.contains(": Auth = None"))
+  assert_true(cfg_src.contains("Bearer(token)"))
+  let client_src = find_file(proj, "client.mbt")
+  assert_true(client_src.contains(": Auth = None"))
+  assert_true(client_src.contains("Some(existing) if !existing.is_empty() =>"))
+  assert_true(client_src.contains("ApiKeyQuery(name~, value~) =>"))
+  assert_true(client_src.contains("MissingPathParam(n) =>"))
+  assert_true(client_src.contains("InvalidValue(msg) =>"))
+  assert_true(client_src.contains("Api(status=resp.status(), body~, parsed~)"))
+  let ops_src = find_file(proj, "ops_pets.mbt")
+  assert_true(ops_src.contains("Status200("))
+  assert_eq(ops_src.contains("CreatePetResult::Status200("), false)
+  assert_eq(ops_src.contains("GetPetResponse::{"), false)
+  let models_src = find_file(proj, "model/types.mbt")
+  assert_true(models_src.contains(": NullableField[String] = Absent"))
+  assert_true(models_src.contains("None => Absent"))
+  assert_true(models_src.contains("Value(__fr.read_string())"))
+  let ops_test_src = find_file(proj, "gentests/operations_test.mbt")
+  assert_true(ops_test_src.contains("auth=Bearer(\"test-token\")"))
 }

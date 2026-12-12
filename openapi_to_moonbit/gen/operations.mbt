@@ -166,7 +166,7 @@ fn GenContext::emit_typed_error_enum(
           payload: [],
           doc: @doc.DocComment::new(r.docs),
         })
-        arms.push("  \{pat} => Option::Some(\{enum_name}::\{vname})")
+        arms.push("  \{pat} => Some(\{vname})")
       }
       @ir.Json(ft) => {
         if !field_type_can_eq(ft, self.cfg, self.can_eq) {
@@ -180,7 +180,7 @@ fn GenContext::emit_typed_error_enum(
         })
         let dec = self.emit_decode_expr(ft, "__r", in_model=false)
         arms.push(
-          "  \{pat} => try { let __j = @rjson.parse_json(body); let __r = @rjson.JsonReader::root(__j); Option::Some(\{enum_name}::\{vname}(\{dec})) } catch { _ => Option::None }",
+          "  \{pat} => try { let __j = @rjson.parse_json(body); let __r = @rjson.JsonReader::root(__j); Some(\{vname}(\{dec})) } catch { _ => None }",
         )
       }
       @ir.Text | @ir.Binary | @ir.Stream(_) | @ir.Other(_) => {
@@ -189,13 +189,13 @@ fn GenContext::emit_typed_error_enum(
           payload: [(None, @doc.Name("String"))],
           doc: @doc.DocComment::new(r.docs),
         })
-        arms.push("  \{pat} => Option::Some(\{enum_name}::\{vname}(body))")
+        arms.push("  \{pat} => Some(\{vname}(body))")
       }
     }
   }
   let has_default = ordered.iter().any(r => r.status is @spec.Default)
   if !has_default {
-    arms.push("  _ => Option::None")
+    arms.push("  _ => None")
   }
   let derives : Array[String] = ["Debug"]
   if eq_ok {
@@ -217,7 +217,7 @@ fn GenContext::emit_typed_error_enum(
     ),
   )
   let arms_str = arms.join("\n")
-  let body_str = "ignore(body)\nif status < 400 {\n  return Option::None\n}\nmatch status {\n\{arms_str}\n}"
+  let body_str = "ignore(body)\nif status < 400 {\n  return None\n}\nmatch status {\n\{arms_str}\n}"
   aux_file.push(
     @doc.item(
       @doc.DocComment::new([
@@ -295,7 +295,7 @@ fn GenContext::emit_response_wrapper(
     None => None
   }
 
-  let header_field_names : Array[(String, @ir.HeaderIR)] = []
+  let header_field_names : Array[(String, @ir.HeaderIR, @doc.TypeExpr)] = []
   for h in resp.headers {
     let fname = field_namer.unique(h.name)
     if !field_type_can_eq(h.type_, self.cfg, self.can_eq) {
@@ -322,7 +322,7 @@ fn GenContext::emit_response_wrapper(
       doc: @doc.DocComment::new(hdr_docs),
       attrs: [],
     })
-    header_field_names.push((fname, h))
+    header_field_names.push((fname, h, ty))
   }
 
   let derives : Array[String] = ["Debug"]
@@ -355,51 +355,53 @@ fn GenContext::emit_response_wrapper(
   if !header_field_names.is_empty() {
     lines.push("let __hdrs = __resp.headers()")
   }
-  for pair in header_field_names {
-    let (fname, h) = pair
+  for entry in header_field_names {
+    let (fname, h, ty) = entry
     let wire_lit = mbt_string_lit(h.wire)
     let parse_expr = self.emit_parse_header_expr(h.type_, "__raw_hdr")
     let is_list = self.resolve_alias(h.type_) is @ir.List(_)
     let hdr_lookup = if is_list {
-      "let __hdr_vals = __hdrs.get_all(\{wire_lit}); if __hdr_vals.is_empty() { (Option::None : String?) } else { Option::Some(__hdr_vals.join(\",\")) }"
+      "let __hdr_vals = __hdrs.get_all(\{wire_lit}); if __hdr_vals.is_empty() { (None : String?) } else { Some(__hdr_vals.join(\",\")) }"
     } else {
       "__hdrs.get(\{wire_lit})"
     }
     if h.required {
       lines.push(
-        "let \{fname} = match { \{hdr_lookup} } {\n  Option::Some(__raw_hdr) => \{parse_expr}\n  Option::None => {\n    let __err = \{err_name}::Decode(status=__resp.status(), message=\"missing required response header: \" + \{wire_lit}, body=__resp.text())\n    raise __err\n  }\n}",
+        "let \{fname} = match { \{hdr_lookup} } {\n  Some(__raw_hdr) => \{parse_expr}\n  None => {\n    let __err = \{err_name}::Decode(status=__resp.status(), message=\"missing required response header: \" + \{wire_lit}, body=__resp.text())\n    raise __err\n  }\n}",
       )
     } else if self.is_plain_string_header(h.type_) {
+      let ty_str = render_type_expr(ty)
       lines.push(
-        "let \{fname} = match { \{hdr_lookup} } {\n  Option::Some(__raw_hdr) => Option::Some(\{parse_expr})\n  Option::None => Option::None\n}",
+        "let \{fname} : \{ty_str} = match { \{hdr_lookup} } {\n  Some(__raw_hdr) => Some(\{parse_expr})\n  None => None\n}",
       )
     } else {
+      let ty_str = render_type_expr(ty)
       lines.push(
-        "let \{fname} = match { \{hdr_lookup} } {\n  Option::Some(__raw_hdr) if __raw_hdr != \"\" && __raw_hdr != \"null\" => Option::Some(\{parse_expr})\n  _ => Option::None\n}",
+        "let \{fname} : \{ty_str} = match { \{hdr_lookup} } {\n  Some(__raw_hdr) if __raw_hdr != \"\" && __raw_hdr != \"null\" => Some(\{parse_expr})\n  _ => None\n}",
       )
     }
     inits.push("\{fname},")
   }
-  lines.push("(\{struct_name}::{ " + inits.join(" ") + " })")
+  lines.push("{ " + inits.join(" ") + " }")
   (@doc.Name(struct_name), "{\n" + lines.join("\n") + "\n}")
 }
 
 ///|
 fn path_style_expr(style : @spec.ParameterStyle) -> String {
   match style {
-    @spec.Label => "@encoding.PathStyle::Label"
-    @spec.Matrix => "@encoding.PathStyle::Matrix"
-    _ => "@encoding.PathStyle::Simple"
+    @spec.Label => "Label"
+    @spec.Matrix => "Matrix"
+    _ => "Simple"
   }
 }
 
 ///|
 fn query_style_expr(style : @spec.ParameterStyle) -> String {
   match style {
-    @spec.SpaceDelimited => "@encoding.QueryStyle::SpaceDelimited"
-    @spec.PipeDelimited => "@encoding.QueryStyle::PipeDelimited"
-    @spec.DeepObject => "@encoding.QueryStyle::DeepObject"
-    _ => "@encoding.QueryStyle::Form"
+    @spec.SpaceDelimited => "SpaceDelimited"
+    @spec.PipeDelimited => "PipeDelimited"
+    @spec.DeepObject => "DeepObject"
+    _ => "Form"
   }
 }
 
@@ -421,13 +423,13 @@ fn GenContext::emit_record_pairs_stmts(
       @ir.OptionalNullable if self.cfg.tri_state => {
         let s = self.emit_scalar_to_string(f.type_, "__rfv")
         stmts.push(
-          "match \{access} { @model.NullableField::Value(__rfv) => __pairs.push((\{fw_lit}, \{s})); _ => () }",
+          "match \{access} { Value(__rfv) => __pairs.push((\{fw_lit}, \{s})); _ => () }",
         )
       }
       @ir.Optional | @ir.RequiredNullable | @ir.OptionalNullable => {
         let s = self.emit_scalar_to_string(f.type_, "__rfv")
         stmts.push(
-          "match \{access} { Option::Some(__rfv) => __pairs.push((\{fw_lit}, \{s})); Option::None => () }",
+          "match \{access} { Some(__rfv) => __pairs.push((\{fw_lit}, \{s})); None => () }",
         )
       }
     }
@@ -533,7 +535,7 @@ fn GenContext::emit_path_param_encoding(
   if is_opt {
     let inner = emit_for("__pv")
     lines.push(
-      "match \{param_var} {\n  Option::Some(__pv) => {\n    \{inner}\n  }\n  Option::None => ()\n}",
+      "match \{param_var} {\n  Some(__pv) => {\n    \{inner}\n  }\n  None => ()\n}",
     )
   } else {
     lines.push(emit_for(param_var))
@@ -578,7 +580,7 @@ fn GenContext::emit_query_param_encoding(
   if is_opt {
     let inner = emit_for("__qv")
     lines.push(
-      "match \{param_var} {\n  Option::Some(__qv) => {\n    \{inner}\n  }\n  Option::None => ()\n}",
+      "match \{param_var} {\n  Some(__qv) => {\n    \{inner}\n  }\n  None => ()\n}",
     )
   } else {
     lines.push(emit_for(param_var))
@@ -630,7 +632,7 @@ fn GenContext::emit_header_param_encoding(
   if is_opt {
     let inner = emit_for("__hv")
     lines.push(
-      "match \{param_var} {\n  Option::Some(__hv) => {\n    \{inner}\n  }\n  Option::None => ()\n}",
+      "match \{param_var} {\n  Some(__hv) => {\n    \{inner}\n  }\n  None => ()\n}",
     )
   } else {
     lines.push(emit_for(param_var))
@@ -674,7 +676,7 @@ fn GenContext::emit_cookie_param_encoding(
   if is_opt {
     let inner = emit_for("__cv")
     lines.push(
-      "match \{param_var} {\n  Option::Some(__cv) => {\n    \{inner}\n  }\n  Option::None => ()\n}",
+      "match \{param_var} {\n  Some(__cv) => {\n    \{inner}\n  }\n  None => ()\n}",
     )
   } else {
     lines.push(emit_for(param_var))
@@ -945,7 +947,7 @@ fn GenContext::build_operation(
       } else {
         let enc = self.emit_encode_expr(ft, "__bv", in_model=false)
         body_lines.push(
-          "match \{bname} {\n  Option::Some(__bv) => { let _ = __req.with_body(content_type=\{ct_lit}, body=@runtime.utf8_encode((\{enc}).stringify())) }\n  Option::None => ()\n}",
+          "match \{bname} {\n  Some(__bv) => { let _ = __req.with_body(content_type=\{ct_lit}, body=@runtime.utf8_encode((\{enc}).stringify())) }\n  None => ()\n}",
         )
       }
     }
@@ -960,7 +962,7 @@ fn GenContext::build_operation(
         )
       } else {
         body_lines.push(
-          "match \{bname} {\n  Option::Some(__bv) => { let _ = __req.with_body(content_type=\{ct_lit}, body=__bv) }\n  Option::None => ()\n}",
+          "match \{bname} {\n  Some(__bv) => { let _ = __req.with_body(content_type=\{ct_lit}, body=__bv) }\n  None => ()\n}",
         )
       }
     }
@@ -975,7 +977,7 @@ fn GenContext::build_operation(
         )
       } else {
         body_lines.push(
-          "match \{bname} {\n  Option::Some(__bv) => { let _ = __req.with_body(content_type=\{ct_lit}, body=@runtime.utf8_encode(__bv)) }\n  Option::None => ()\n}",
+          "match \{bname} {\n  Some(__bv) => { let _ = __req.with_body(content_type=\{ct_lit}, body=@runtime.utf8_encode(__bv)) }\n  None => ()\n}",
         )
       }
     }
@@ -1007,11 +1009,11 @@ fn GenContext::build_operation(
         let inner = emit_field("__fv")
         if !form_body_required {
           body_lines.push(
-            "match \{pname} {\n  Option::Some(__fv) => { \{inner}; __has_form = true }\n  Option::None => ()\n}",
+            "match \{pname} {\n  Some(__fv) => { \{inner}; __has_form = true }\n  None => ()\n}",
           )
         } else {
           body_lines.push(
-            "match \{pname} {\n  Option::Some(__fv) => { \{inner} }\n  Option::None => ()\n}",
+            "match \{pname} {\n  Some(__fv) => { \{inner} }\n  None => ()\n}",
           )
         }
       }
@@ -1114,11 +1116,11 @@ fn GenContext::build_operation(
         }
         if !mp_body_required {
           body_lines.push(
-            "match \{pname} {\n  Option::Some(__pv) => { \{inner}; __has_mp = true }\n  Option::None => { \{ignore_fn}() }\n}",
+            "match \{pname} {\n  Some(__pv) => { \{inner}; __has_mp = true }\n  None => { \{ignore_fn}() }\n}",
           )
         } else {
           body_lines.push(
-            "match \{pname} {\n  Option::Some(__pv) => { \{inner} }\n  Option::None => { \{ignore_fn}() }\n}",
+            "match \{pname} {\n  Some(__pv) => { \{inner} }\n  None => { \{ignore_fn}() }\n}",
           )
         }
       }
@@ -1139,7 +1141,7 @@ fn GenContext::build_operation(
   let op_is_stream = is_streaming_operation(op)
   let return_ty : @doc.TypeExpr = if is_ws {
     body_lines.push(
-      "let __dialer = match self.ws_dialer {\n  Option::Some(d) => d\n  Option::None => {\n    let __err = \{err_name}::InvalidParam(name=\"ws_dialer\", message=\"WebSocket operation requires a WebSocketDialer\")\n    raise __err\n  }\n}",
+      "let __dialer = match self.ws_dialer {\n  Some(d) => d\n  None => {\n    let __err = \{err_name}::InvalidParam(name=\"ws_dialer\", message=\"WebSocket operation requires a WebSocketDialer\")\n    raise __err\n  }\n}",
     )
     body_lines.push("let __ws_url = http_url_to_ws(__req.url())")
     match ws_proto_param {
@@ -1160,13 +1162,13 @@ fn GenContext::build_operation(
         if p.presence.is_optional() {
           let inner = emit_proto_push("__hp")
           body_lines.push(
-            "match \{pname} {\n  Option::Some(__hp) => {\n    \{inner}\n  }\n  Option::None => ()\n}",
+            "match \{pname} {\n  Some(__hp) => {\n    \{inner}\n  }\n  None => ()\n}",
           )
         } else {
           body_lines.push(emit_proto_push(pname))
         }
         body_lines.push(
-          "match protocols {\n  Option::Some(__extra) => {\n    for __p in __extra {\n      if !__protocols.contains(__p) { __protocols.push(__p) }\n    }\n  }\n  Option::None => ()\n}",
+          "match protocols {\n  Some(__extra) => {\n    for __p in __extra {\n      if !__protocols.contains(__p) { __protocols.push(__p) }\n    }\n  }\n  None => ()\n}",
         )
       }
       None => body_lines.push("let __protocols = protocols.unwrap_or([])")
@@ -1290,21 +1292,23 @@ fn GenContext::build_operation(
                 )
                 let is_list = self.resolve_alias(h.type_) is @ir.List(_)
                 let hdr_lookup = if is_list {
-                  "let __hdr_vals = __hdrs.get_all(\{wire_lit}); if __hdr_vals.is_empty() { (Option::None : String?) } else { Option::Some(__hdr_vals.join(\",\")) }"
+                  "let __hdr_vals = __hdrs.get_all(\{wire_lit}); if __hdr_vals.is_empty() { (None : String?) } else { Some(__hdr_vals.join(\",\")) }"
                 } else {
                   "__hdrs.get(\{wire_lit})"
                 }
                 if h.required {
                   hlines.push(
-                    "let \{fname} = match { \{hdr_lookup} } {\n  Option::Some(__raw_hdr) => \{parse_expr}\n  Option::None => {\n    let __err = \{err_name}::Decode(status=__resp.status(), message=\"missing required response header: \" + \{wire_lit}, body=\"\")\n    raise __err\n  }\n}",
+                    "let \{fname} = match { \{hdr_lookup} } {\n  Some(__raw_hdr) => \{parse_expr}\n  None => {\n    let __err = \{err_name}::Decode(status=__resp.status(), message=\"missing required response header: \" + \{wire_lit}, body=\"\")\n    raise __err\n  }\n}",
                   )
                 } else if self.is_plain_string_header(h.type_) {
+                  let ty_str = render_type_expr(ty)
                   hlines.push(
-                    "let \{fname} = match { \{hdr_lookup} } {\n  Option::Some(__raw_hdr) => Option::Some(\{parse_expr})\n  Option::None => Option::None\n}",
+                    "let \{fname} : \{ty_str} = match { \{hdr_lookup} } {\n  Some(__raw_hdr) => Some(\{parse_expr})\n  None => None\n}",
                   )
                 } else {
+                  let ty_str = render_type_expr(ty)
                   hlines.push(
-                    "let \{fname} = match { \{hdr_lookup} } {\n  Option::Some(__raw_hdr) if __raw_hdr != \"\" && __raw_hdr != \"null\" => Option::Some(\{parse_expr})\n  _ => Option::None\n}",
+                    "let \{fname} : \{ty_str} = match { \{hdr_lookup} } {\n  Some(__raw_hdr) if __raw_hdr != \"\" && __raw_hdr != \"null\" => Some(\{parse_expr})\n  _ => None\n}",
                   )
                 }
                 inits.push("\{fname},")
@@ -1323,7 +1327,7 @@ fn GenContext::build_operation(
                   },
                 ),
               )
-              hlines.push("(\{wrap_name}::{ " + inits.join(" ") + " })")
+              hlines.push("{ " + inits.join(" ") + " }")
               let inner_block = hlines.join("\n")
               let block_expr = if any_header_can_raise {
                 "{\nerrdefer __sresp.close()\n\{inner_block}\n}"
@@ -1430,7 +1434,7 @@ fn GenContext::build_operation(
             payload: [(None, wty)],
             doc: @doc.DocComment::new(r.docs),
           })
-          arms.push("\{pat} => \{enum_name}::\{vname}(\{wdec})")
+          arms.push("\{pat} => \{vname}(\{wdec})")
         } else {
           match self.response_body_type(r) {
             Some(_) => {
@@ -1443,7 +1447,7 @@ fn GenContext::build_operation(
                 payload: [(None, bt)],
                 doc: @doc.DocComment::new(r.docs),
               })
-              arms.push("\{pat} => \{enum_name}::\{vname}(\{dec})")
+              arms.push("\{pat} => \{vname}(\{dec})")
             }
             None => {
               variants.push({
@@ -1452,9 +1456,9 @@ fn GenContext::build_operation(
                 doc: @doc.DocComment::new(r.docs),
               })
               let arm_expr = if op_is_stream {
-                "{ __sresp.close(); \{enum_name}::\{vname} }"
+                "{ __sresp.close(); \{vname} }"
               } else {
-                "\{enum_name}::\{vname}"
+                vname
               }
               arms.push("\{pat} => \{arm_expr}")
             }

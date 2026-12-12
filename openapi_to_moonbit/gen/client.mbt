@@ -60,15 +60,13 @@ fn GenContext::emit_error_file(
       },
     ),
   )
-  let err_name = self.cfg.error_name
   let show_arms : Array[String] = [
-    "  \{err_name}::Transport(err) => logger.write_object(err)",
-    "  \{err_name}::Decode(status~, message~, body=_) => {\n    logger.write_string(\"Failed to decode response (HTTP \")\n    logger.write_object(status)\n    logger.write_string(\")\")\n    if !message.is_empty() {\n      logger.write_string(\": \")\n      logger.write_string(message)\n    }\n  }",
-    "  \{err_name}::InvalidParam(name~, message~) => {\n    logger.write_string(\"Invalid parameter '\")\n    logger.write_string(name)\n    logger.write_string(\"'\")\n    if !message.is_empty() {\n      logger.write_string(\": \")\n      logger.write_string(message)\n    }\n  }",
-    "  \{err_name}::Api(status~, body~, parsed=_) => {\n    logger.write_string(\"API error (HTTP \")\n    logger.write_object(status)\n    logger.write_string(\")\")\n    let trimmed = body.trim()\n    if !trimmed.is_empty() {\n      logger.write_string(\": \")\n      logger.write_view(trimmed)\n    }\n  }",
+    "  Transport(err) => logger.write_object(err)", "  Decode(status~, message~, body=_) => {\n    logger.write_string(\"Failed to decode response (HTTP \")\n    logger.write_object(status)\n    logger.write_string(\")\")\n    if !message.is_empty() {\n      logger.write_string(\": \")\n      logger.write_string(message)\n    }\n  }",
+    "  InvalidParam(name~, message~) => {\n    logger.write_string(\"Invalid parameter '\")\n    logger.write_string(name)\n    logger.write_string(\"'\")\n    if !message.is_empty() {\n      logger.write_string(\": \")\n      logger.write_string(message)\n    }\n  }",
+    "  Api(status~, body~, parsed=_) => {\n    logger.write_string(\"API error (HTTP \")\n    logger.write_object(status)\n    logger.write_string(\")\")\n    let trimmed = body.trim()\n    if !trimmed.is_empty() {\n      logger.write_string(\": \")\n      logger.write_view(trimmed)\n    }\n  }",
   ]
   if self.client_uses_ws {
-    show_arms.push("  \{err_name}::WebSocket(err) => logger.write_object(err)")
+    show_arms.push("  WebSocket(err) => logger.write_object(err)")
   }
   let show_arms_str = show_arms.join("\n")
   file.push(
@@ -220,7 +218,7 @@ fn GenContext::emit_config_file(
                 is_async: false,
                 error: @doc.NoRaise,
                 vis: @doc.Pub,
-                body: "Auth::Basic(username~, password~)",
+                body: "Basic(username~, password~)",
               }),
             ),
           )
@@ -237,7 +235,7 @@ fn GenContext::emit_config_file(
                 is_async: false,
                 error: @doc.NoRaise,
                 vis: @doc.Pub,
-                body: "Auth::Bearer(token)",
+                body: "Bearer(token)",
               }),
             ),
           )
@@ -245,10 +243,10 @@ fn GenContext::emit_config_file(
       }
       @spec.ApiKey(location~, name=wire_name) => {
         let ctor = match location {
-          @spec.Header => "Auth::ApiKeyHeader"
-          @spec.Query => "Auth::ApiKeyQuery"
-          @spec.Cookie => "Auth::ApiKeyCookie"
-          @spec.Path => "Auth::ApiKeyHeader"
+          @spec.Header => "ApiKeyHeader"
+          @spec.Query => "ApiKeyQuery"
+          @spec.Cookie => "ApiKeyCookie"
+          @spec.Path => "ApiKeyHeader"
         }
         file.push(
           @doc.item(
@@ -303,7 +301,7 @@ fn GenContext::emit_config_file(
               is_async: false,
               error: @doc.NoRaise,
               vis: @doc.Pub,
-              body: "Auth::Bearer(access_token)",
+              body: "Bearer(access_token)",
             }),
           ),
         )
@@ -326,7 +324,7 @@ fn GenContext::emit_config_file(
               is_async: false,
               error: @doc.NoRaise,
               vis: @doc.Pub,
-              body: "Auth::Bearer(access_token)",
+              body: "Bearer(access_token)",
             }),
           ),
         )
@@ -400,7 +398,7 @@ fn GenContext::emit_config_file(
             @doc.Name("String"),
             mbt_string_lit(default_base),
           ),
-          @doc.FnParam::defaulted("auth", @doc.Name("Auth"), "Auth::None"),
+          @doc.FnParam::defaulted("auth", @doc.Name("Auth"), "None"),
           @doc.FnParam::optional(
             "default_headers",
             @doc.TypeExpr::qualified("runtime", "Headers"),
@@ -410,7 +408,7 @@ fn GenContext::emit_config_file(
         is_async: false,
         error: @doc.NoRaise,
         vis: @doc.Pub,
-        body: "let headers = match default_headers {\n  Option::Some(h) => h.copy()\n  Option::None => @runtime.Headers::new()\n}\n{ base_url, auth, default_headers: headers }",
+        body: "let headers = match default_headers {\n  Some(h) => h.copy()\n  None => @runtime.Headers::new()\n}\n{ base_url, auth, default_headers: headers }",
       }),
     ),
   )
@@ -426,7 +424,7 @@ fn GenContext::emit_config_file(
           type_params: [],
           params: [
             @doc.FnParam::positional("server", @doc.Name("Server")),
-            @doc.FnParam::defaulted("auth", @doc.Name("Auth"), "Auth::None"),
+            @doc.FnParam::defaulted("auth", @doc.Name("Auth"), "None"),
             @doc.FnParam::optional(
               "default_headers",
               @doc.TypeExpr::qualified("runtime", "Headers"),
@@ -534,7 +532,7 @@ fn emit_servers_block(
         )
         payload.push((Some(pname), @doc.Name(enum_name)))
         pat_bindings.push("\{pname}~")
-        default_args.push("\{pname}=\{enum_name}::\{def_variant_name}")
+        default_args.push("\{pname}=\{def_variant_name}")
         var_pairs.push("(\{name_lit}, \{pname}.to_wire())")
       } else {
         payload.push((Some(pname), @doc.Name("String")))
@@ -561,10 +559,10 @@ fn emit_servers_block(
     }
     if idx == 0 {
       first_default_expr = if default_args.is_empty() {
-        "Server::\{vname}"
+        vname
       } else {
         let joined = default_args.join(", ")
-        "Server::\{vname}(\{joined})"
+        "\{vname}(\{joined})"
       }
     }
     if var_pairs.is_empty() {
@@ -595,7 +593,7 @@ fn emit_servers_block(
       #|    if j < n && template[j] == '}' {
       #|      let key = template[i + 1:j].to_owned()
       #|      match vals.get(key) {
-      #|        Option::Some(v) => {
+      #|        Some(v) => {
       #|          if i > seg_start {
       #|            out.write_string(template[seg_start:i].to_owned())
       #|          }
@@ -604,7 +602,7 @@ fn emit_servers_block(
       #|          seg_start = i
       #|          continue
       #|        }
-      #|        Option::None => ()
+      #|        None => ()
       #|      }
       #|    }
       #|  }
@@ -769,7 +767,7 @@ fn GenContext::emit_client_file(
       @doc.Name("String"),
       mbt_string_lit(default_base),
     ),
-    @doc.FnParam::defaulted("auth", @doc.Name("Auth"), "Auth::None"),
+    @doc.FnParam::defaulted("auth", @doc.Name("Auth"), "None"),
     @doc.FnParam::optional(
       "default_headers",
       @doc.TypeExpr::qualified("runtime", "Headers"),
@@ -822,7 +820,7 @@ fn GenContext::emit_client_file(
         @doc.Name("String"),
         mbt_string_lit(default_base),
       ),
-      @doc.FnParam::defaulted("auth", @doc.Name("Auth"), "Auth::None"),
+      @doc.FnParam::defaulted("auth", @doc.Name("Auth"), "None"),
       @doc.FnParam::optional(
         "default_headers",
         @doc.TypeExpr::qualified("runtime", "Headers"),
@@ -857,7 +855,7 @@ fn GenContext::emit_client_file(
           is_async: false,
           error: @doc.NoRaise,
           vis: @doc.Pub,
-          body: "let config = ClientConfig::new(base_url~, auth~, default_headers?)\n{ transport, config\{ws_field}, stream_transport: Option::Some(transport as &@stream.StreamingTransport) }",
+          body: "let config = ClientConfig::new(base_url~, auth~, default_headers?)\n{ transport, config\{ws_field}, stream_transport: Some(transport as &@stream.StreamingTransport) }",
         }),
       ),
     )
@@ -985,7 +983,7 @@ fn GenContext::emit_client_file(
     #|  return
     #|}
     #|match headers.get("Cookie") {
-    #|  Option::Some(existing) if !existing.is_empty() =>
+    #|  Some(existing) if !existing.is_empty() =>
     #|    headers.set("Cookie", existing + "; " + cookie)
     #|  _ => headers.set("Cookie", cookie)
     #|}
@@ -1015,11 +1013,11 @@ fn GenContext::emit_client_file(
   // Recursive auth application helpers supporting single and `Auth::Combined`.
   let auth_query_body =
     #|match auth {
-    #|  Auth::ApiKeyQuery(name~, value~) => {
+    #|  ApiKeyQuery(name~, value~) => {
     #|    let pair = @encoding.percent_encode(name) + "=" + @encoding.percent_encode(value)
     #|    if query == "" { pair } else { query + "&" + pair }
     #|  }
-    #|  Auth::Combined(items) => {
+    #|  Combined(items) => {
     #|    let mut acc = query
     #|    for item in items {
     #|      acc = apply_auth_query(item, acc)
@@ -1049,16 +1047,16 @@ fn GenContext::emit_client_file(
   )
   let auth_headers_body =
     #|match auth {
-    #|  Auth::None | Auth::ApiKeyQuery(..) => ()
-    #|  Auth::Bearer(token) => headers.set("Authorization", "Bearer " + token)
-    #|  Auth::Basic(username~, password~) => {
+    #|  None | ApiKeyQuery(..) => ()
+    #|  Bearer(token) => headers.set("Authorization", "Bearer " + token)
+    #|  Basic(username~, password~) => {
     #|    let encoded = @rjson.base64_encode(@runtime.utf8_encode(username + ":" + password))
     #|    headers.set("Authorization", "Basic " + encoded)
     #|  }
-    #|  Auth::ApiKeyHeader(name~, value~) => headers.set(name, value)
-    #|  Auth::ApiKeyCookie(name~, value~) =>
+    #|  ApiKeyHeader(name~, value~) => headers.set(name, value)
+    #|  ApiKeyCookie(name~, value~) =>
     #|    append_cookie(headers, @encoding.format_cookie_scalar(name, value))
-    #|  Auth::Combined(items) =>
+    #|  Combined(items) =>
     #|    for item in items {
     #|      apply_auth_headers(item, headers)
     #|    }
@@ -1139,7 +1137,7 @@ fn GenContext::emit_client_file(
 
   let err_name = self.cfg.error_name
   if self.client_uses_path_params {
-    let expand_path_body = "ignore(self)\ntry @encoding.expand_path(template, params, pre_encoded~) catch {\n  @encoding.MissingPathParam(n) => {\n    let __err = \{err_name}::InvalidParam(name=n, message=\"missing path parameter\")\n    raise __err\n  }\n  @encoding.InvalidValue(msg) => {\n    let __err = \{err_name}::InvalidParam(name=\"path\", message=msg)\n    raise __err\n  }\n}"
+    let expand_path_body = "ignore(self)\ntry @encoding.expand_path(template, params, pre_encoded~) catch {\n  MissingPathParam(n) => {\n    let __err = \{err_name}::InvalidParam(name=n, message=\"missing path parameter\")\n    raise __err\n  }\n  InvalidValue(msg) => {\n    let __err = \{err_name}::InvalidParam(name=\"path\", message=msg)\n    raise __err\n  }\n}"
     file.push(
       @doc.item(
         @doc.DocComment::empty(),
@@ -1205,7 +1203,7 @@ fn GenContext::emit_client_file(
   }
 
   if self.client_uses_api_error {
-    let api_err_body = "ignore(self)\nlet body = resp.text()\nlet parsed : @cjson.Json? = try Option::Some(@rjson.parse_json(body)) catch {\n  _ => Option::None\n}\n\{err_name}::Api(status=resp.status(), body~, parsed~)"
+    let api_err_body = "ignore(self)\nlet body = resp.text()\nlet parsed : @cjson.Json? = try Some(@rjson.parse_json(body)) catch {\n  _ => None\n}\nApi(status=resp.status(), body~, parsed~)"
     file.push(
       @doc.item(
         @doc.DocComment::empty(),
@@ -1268,7 +1266,7 @@ fn GenContext::emit_client_file(
   }
 
   if self.client_uses_stream {
-    let send_stream_body = "match self.stream_transport {\n  Option::Some(__st) =>\n    try __st.send_stream(req) catch {\n      e => {\n        let __err = \{err_name}::Transport(e)\n        raise __err\n      }\n    }\n  Option::None =>\n    try @stream.BufferedStreamingTransport::new(self.transport).send_stream(req) catch {\n      e => {\n        let __err = \{err_name}::Transport(e)\n        raise __err\n      }\n    }\n}"
+    let send_stream_body = "match self.stream_transport {\n  Some(__st) =>\n    try __st.send_stream(req) catch {\n      e => {\n        let __err = \{err_name}::Transport(e)\n        raise __err\n      }\n    }\n  None =>\n    try @stream.BufferedStreamingTransport::new(self.transport).send_stream(req) catch {\n      e => {\n        let __err = \{err_name}::Transport(e)\n        raise __err\n      }\n    }\n}"
     file.push(
       @doc.item(
         @doc.DocComment::empty(),
@@ -1297,7 +1295,7 @@ fn GenContext::emit_client_file(
         }),
       ),
     )
-    let stream_err_body = "ignore(self)\nlet raw = try sresp.read_all() catch {\n  _ => b\"\"\n}\nlet body = @runtime.utf8_decode(raw)\nlet parsed : @cjson.Json? = try Option::Some(@rjson.parse_json(body)) catch {\n  _ => Option::None\n}\n\{err_name}::Api(status=sresp.status(), body~, parsed~)"
+    let stream_err_body = "ignore(self)\nlet raw = try sresp.read_all() catch {\n  _ => b\"\"\n}\nlet body = @runtime.utf8_decode(raw)\nlet parsed : @cjson.Json? = try Some(@rjson.parse_json(body)) catch {\n  _ => None\n}\nApi(status=sresp.status(), body~, parsed~)"
     file.push(
       @doc.item(
         @doc.DocComment::empty(),

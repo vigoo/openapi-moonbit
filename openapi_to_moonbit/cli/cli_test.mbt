@@ -1165,3 +1165,451 @@ async test "generated ApiError (including WebSocket) compiles on all targets and
     )
   }
 }
+
+///|
+fn collect_diagnostics_for_dirs(
+  jsonl : String,
+  dir_markers : Array[String],
+) -> Array[String] {
+  let out : Array[String] = []
+  for line_view in jsonl.split("\n") {
+    let line = line_view.trim().to_owned()
+    if line.is_empty() || !line.has_prefix("{") {
+      continue
+    }
+    try @json.parse(line) catch {
+      _ => ()
+    } noraise {
+      {
+        "$message_type": String("diagnostic"),
+        "path": String(path),
+        "message": String(msg),
+        ..
+      } =>
+        if dir_markers.iter().any(m => path.contains(m)) {
+          out.push("\{path}: \{msg}")
+        }
+      _ => ()
+    }
+  }
+  out
+}
+
+///|
+async test "generated clients compile with zero Warning [0073] under +unnecessary_annotation even with shadowing enums (issue #3)" {
+  let (pwd_code, pwd_out, _) = exec_cmd("pwd", [])
+  assert_eq(pwd_code, 0)
+  let cwd = pwd_out.trim().to_owned()
+  let repo_root = if @fs.path_exists(cwd + "/openapi_client_runtime/moon.mod") {
+    cwd
+  } else if @fs.path_exists(cwd + "/../openapi_client_runtime/moon.mod") {
+    cwd + "/.."
+  } else {
+    fail("could not locate workspace root from " + cwd)
+  }
+  let work_dir = "/tmp/openapi_moonbit_w73_e2e_test"
+  ignore(exec_cmd("rm", ["-rf", work_dir]))
+  @cli.ensure_dir_recursive(work_dir)
+  let spec_path = work_dir + "/w73_spec.yaml"
+  let out_default = work_dir + "/w73_default"
+  let out_tristate = work_dir + "/w73_tristate"
+  let spec_yaml =
+    #|openapi: "3.1.0"
+    #|info:
+    #|  title: Warning 0073 E2E API
+    #|  version: "1.0.0"
+    #|servers:
+    #|  - url: "https://{env}.api.example.test/{mode}"
+    #|    description: None
+    #|    variables:
+    #|      env:
+    #|        default: none
+    #|        enum:
+    #|          - "none"
+    #|          - "some"
+    #|          - "bearer"
+    #|          - "simple"
+    #|          - "form"
+    #|          - "missing_path_param"
+    #|          - "invalid_value"
+    #|          - "transport"
+    #|          - "api"
+    #|          - "value"
+    #|          - "absent"
+    #|          - "null"
+    #|          - "status200"
+    #|          - "status400"
+    #|          - "default"
+    #|      mode:
+    #|        default: v1
+    #|  - url: "https://some.example.test"
+    #|    description: Some
+    #|security:
+    #|  - BearerAuth: []
+    #|components:
+    #|  securitySchemes:
+    #|    BearerAuth:
+    #|      type: http
+    #|      scheme: bearer
+    #|    BasicAuth:
+    #|      type: http
+    #|      scheme: basic
+    #|    ApiKeyHdr:
+    #|      type: apiKey
+    #|      in: header
+    #|      name: X-Api-Key
+    #|    ApiKeyQry:
+    #|      type: apiKey
+    #|      in: query
+    #|      name: api_key
+    #|    ApiKeyCk:
+    #|      type: apiKey
+    #|      in: cookie
+    #|      name: sid
+    #|  schemas:
+    #|    Shadow1:
+    #|      type: string
+    #|      example: "none"
+    #|      enum: ["none", "some", "absent", "null", "value", "string", "object", "keep", "set"]
+    #|    Shadow2:
+    #|      type: string
+    #|      example: "some"
+    #|      enum: ["none", "some", "absent", "null", "value", "string", "object", "keep", "set"]
+    #|    SameFieldA:
+    #|      type: object
+    #|      required: [id]
+    #|      properties:
+    #|        id: { type: string }
+    #|    SameFieldB:
+    #|      type: object
+    #|      required: [id]
+    #|      properties:
+    #|        id: { type: string }
+    #|    EmptyRec:
+    #|      type: object
+    #|      properties:
+    #|        hidden:
+    #|          type: string
+    #|          x-moonbit-ignore: true
+    #|    RichRec:
+    #|      type: object
+    #|      required: [id, req_null, opt_list, opt_map]
+    #|      example:
+    #|        id: "abc"
+    #|        req_null: null
+    #|        opt_list: ["a", null]
+    #|        opt_map: { "x": 1, "y": null }
+    #|      properties:
+    #|        id:
+    #|          type: string
+    #|          minLength: 1
+    #|        req_null:
+    #|          type: ["string", "null"]
+    #|        opt_str:
+    #|          type: string
+    #|          minLength: 1
+    #|        opt_nullable:
+    #|          type: ["string", "null"]
+    #|          example: "hi"
+    #|        opt_list:
+    #|          type: array
+    #|          example: ["a", null]
+    #|          items:
+    #|            type: ["string", "null"]
+    #|        opt_map:
+    #|          type: object
+    #|          example: { "k": 1, "m": null }
+    #|          additionalProperties:
+    #|            type: ["integer", "null"]
+    #|            format: int64
+    #|    TaggedMsg:
+    #|      oneOf:
+    #|        - type: object
+    #|          required: [kind]
+    #|          properties:
+    #|            kind: { const: none }
+    #|        - type: object
+    #|          required: [kind, note]
+    #|          properties:
+    #|            kind: { const: some }
+    #|            note: { type: ["string", "null"] }
+    #|    ExtPatch:
+    #|      example:
+    #|        Set: null
+    #|      oneOf:
+    #|        - const: None
+    #|        - type: object
+    #|          additionalProperties: false
+    #|          required: [Set]
+    #|          properties:
+    #|            Set: { type: ["string", "null"] }
+    #|        - const: Some
+    #|    UntaggedVal:
+    #|      example: "hello"
+    #|      oneOf:
+    #|        - type: string
+    #|        - type: integer
+    #|    FilterObj:
+    #|      type: object
+    #|      required: [k]
+    #|      properties:
+    #|        k: { type: string }
+    #|        v: { type: string }
+    #|        nv: { type: ["string", "null"] }
+    #|paths:
+    #|  /items/{id}/{lbl}/{obj}:
+    #|    post:
+    #|      operationId: processItem
+    #|      tags: [Items]
+    #|      parameters:
+    #|        - name: id
+    #|          in: path
+    #|          required: true
+    #|          schema: { type: string }
+    #|        - name: lbl
+    #|          in: path
+    #|          required: true
+    #|          style: label
+    #|          schema: { type: string }
+    #|        - name: obj
+    #|          in: path
+    #|          required: true
+    #|          schema: { $ref: "#/components/schemas/FilterObj" }
+    #|        - name: q_opt
+    #|          in: query
+    #|          required: false
+    #|          schema: { type: string }
+    #|        - name: q_arr
+    #|          in: query
+    #|          required: false
+    #|          style: pipeDelimited
+    #|          schema:
+    #|            type: array
+    #|            items: { type: integer }
+    #|        - name: same_a
+    #|          in: query
+    #|          required: true
+    #|          schema: { $ref: "#/components/schemas/SameFieldA" }
+    #|        - name: same_b
+    #|          in: query
+    #|          required: true
+    #|          schema: { $ref: "#/components/schemas/SameFieldB" }
+    #|        - name: X-Opt
+    #|          in: header
+    #|          required: false
+    #|          schema: { type: string }
+    #|        - name: ck
+    #|          in: cookie
+    #|          required: false
+    #|          schema: { type: string }
+    #|      requestBody:
+    #|        required: false
+    #|        content:
+    #|          application/json:
+    #|            schema: { $ref: "#/components/schemas/RichRec" }
+    #|      responses:
+    #|        "200":
+    #|          description: ok
+    #|          headers:
+    #|            X-Req:
+    #|              required: true
+    #|              schema: { type: string }
+    #|            X-Opt-Str:
+    #|              required: false
+    #|              schema: { type: string }
+    #|            X-Opt-Int:
+    #|              required: false
+    #|              schema: { type: integer }
+    #|            X-Opt-List:
+    #|              required: false
+    #|              schema:
+    #|                type: array
+    #|                items: { type: ["string", "null"] }
+    #|          content:
+    #|            application/json:
+    #|              schema: { $ref: "#/components/schemas/RichRec" }
+    #|        "201":
+    #|          description: tagged
+    #|          content:
+    #|            application/json:
+    #|              schema: { $ref: "#/components/schemas/TaggedMsg" }
+    #|        "204":
+    #|          description: empty
+    #|        "400":
+    #|          description: bad
+    #|          content:
+    #|            application/json:
+    #|              schema: { $ref: "#/components/schemas/ExtPatch" }
+    #|        "404":
+    #|          description: missing
+    #|  /ping-a:
+    #|    post:
+    #|      operationId: pingA
+    #|      tags: [Headers]
+    #|      requestBody:
+    #|        required: true
+    #|        content:
+    #|          application/json:
+    #|            schema: { $ref: "#/components/schemas/EmptyRec" }
+    #|      responses:
+    #|        "204":
+    #|          description: no content
+    #|          headers:
+    #|            X-Request-Id:
+    #|              required: true
+    #|              schema: { type: string }
+    #|  /ping-b:
+    #|    post:
+    #|      operationId: pingB
+    #|      tags: [Headers]
+    #|      responses:
+    #|        "204":
+    #|          description: no content
+    #|          headers:
+    #|            X-Request-Id:
+    #|              required: true
+    #|              schema: { type: string }
+    #|  /stream:
+    #|    get:
+    #|      operationId: streamEvents
+    #|      tags: [Streaming]
+    #|      responses:
+    #|        "200":
+    #|          description: sse
+    #|          headers:
+    #|            X-Stream-Id:
+    #|              required: true
+    #|              schema: { type: string }
+    #|            X-Opt-Int:
+    #|              required: false
+    #|              schema: { type: integer }
+    #|          content:
+    #|            text/event-stream:
+    #|              schema: { type: string }
+    #|        "204":
+    #|          description: empty
+    #|  /ws:
+    #|    get:
+    #|      operationId: connectWs
+    #|      tags: [Ws]
+    #|      parameters:
+    #|        - name: Sec-WebSocket-Protocol
+    #|          in: header
+    #|          required: false
+    #|          schema: { type: string }
+    #|      responses:
+    #|        "101":
+    #|          description: ws
+  @fs.write_string_to_file(spec_path, spec_yaml)
+
+  let (g1, gl1) = @cli.run_with_args([
+    "generate", "--spec", spec_path, "--out", out_default, "--module", "acme/w73_default",
+    "--emit-validators", "--emit-typed-errors", "--emit-tests", "--open-enums", "--open-unions",
+    "--model-split-threshold", "2",
+  ])
+  if g1 != 0 {
+    ignore(exec_cmd("rm", ["-rf", work_dir]))
+    fail("generate default failed: " + gl1.join("\n"))
+  }
+
+  let (g2, gl2) = @cli.run_with_args([
+    "generate", "--spec", spec_path, "--out", out_tristate, "--module", "acme/w73_tristate",
+    "--tri-state", "--emit-validators", "--emit-typed-errors", "--emit-tests", "--closed-enums",
+    "--closed-unions", "--model-split-threshold", "2",
+  ])
+  if g2 != 0 {
+    ignore(exec_cmd("rm", ["-rf", work_dir]))
+    fail("generate tristate failed: " + gl2.join("\n"))
+  }
+
+  for dir in [out_default, out_tristate] {
+    let (fmt_code, fmt_out, fmt_err) = exec_cmd(
+      "moon",
+      ["fmt", "--check"],
+      cwd=dir,
+    )
+    if fmt_code != 0 {
+      ignore(exec_cmd("rm", ["-rf", work_dir]))
+      fail(
+        "moon fmt --check failed in " +
+        dir +
+        ":\nstdout:\n" +
+        fmt_out +
+        "\nstderr:\n" +
+        fmt_err,
+      )
+    }
+  }
+
+  @fs.write_string_to_file(
+    work_dir + "/moon.work",
+    "members = [\n  \"./openapi_client_runtime\",\n  \"./w73_default\",\n  \"./w73_tristate\",\n]\n",
+  )
+  let (ln1, _, ln1_err) = exec_cmd("ln", [
+    "-s",
+    repo_root + "/openapi_client_runtime",
+    work_dir + "/openapi_client_runtime",
+  ])
+  if ln1 != 0 {
+    ignore(exec_cmd("rm", ["-rf", work_dir]))
+    fail("ln runtime failed: " + ln1_err)
+  }
+  if @fs.path_exists(repo_root + "/.mooncakes") {
+    let (ln2, _, ln2_err) = exec_cmd("ln", [
+      "-s",
+      repo_root + "/.mooncakes",
+      work_dir + "/.mooncakes",
+    ])
+    if ln2 != 0 {
+      ignore(exec_cmd("rm", ["-rf", work_dir]))
+      fail("ln .mooncakes failed: " + ln2_err)
+    }
+  }
+
+  let (chk_code, chk_out, chk_err) = exec_cmd(
+    "moon",
+    [
+      "check", "--target", "all", "--warn-list", "+unnecessary_annotation", "--output-json",
+    ],
+    cwd=work_dir,
+  )
+  if chk_code != 0 {
+    ignore(exec_cmd("rm", ["-rf", work_dir]))
+    fail(
+      "moon check --target all --warn-list +unnecessary_annotation failed:\nstdout:\n" +
+      chk_out +
+      "\nstderr:\n" +
+      chk_err,
+    )
+  }
+  let client_diags = collect_diagnostics_for_dirs(chk_out + "\n" + chk_err, [
+    "/w73_default/", "/w73_tristate/",
+  ])
+  if !client_diags.is_empty() {
+    ignore(exec_cmd("rm", ["-rf", work_dir]))
+    fail(
+      "expected zero diagnostics under +unnecessary_annotation in generated clients, got:\n" +
+      client_diags.join("\n"),
+    )
+  }
+
+  for pkg in ["w73_default/gentests", "w73_tristate/gentests"] {
+    let (tst_code, tst_out, tst_err) = exec_cmd(
+      "moon",
+      ["test", "--target", "native", pkg],
+      cwd=work_dir,
+    )
+    if tst_code != 0 {
+      ignore(exec_cmd("rm", ["-rf", work_dir]))
+      fail(
+        "moon test failed for " +
+        pkg +
+        ":\nstdout:\n" +
+        tst_out +
+        "\nstderr:\n" +
+        tst_err,
+      )
+    }
+  }
+  ignore(exec_cmd("rm", ["-rf", work_dir]))
+}

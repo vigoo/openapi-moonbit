@@ -111,18 +111,16 @@ test "codegen emits strongly-typed enums and FromJson/ToJson codecs for external
   assert_true(models.contains("expected single-key object for InputApiError"))
   // Mixed unit + object enum gets Keep / Set(String) / Clear
   assert_true(models.contains("pub(all) enum InputStringPatch"))
-  assert_true(models.contains("@cjson.String(__tag)"))
-  assert_true(
-    models.contains("InputStringPatch::Keep => @rjson.write_string(\"Keep\")"),
-  )
-  assert_true(models.contains("InputStringPatch::Set(__payload) =>"))
+  assert_true(models.contains("String(__tag)"))
+  assert_true(models.contains("Keep => @rjson.write_string(\"Keep\")"))
+  assert_true(models.contains("Set(__payload) =>"))
   assert_true(
     models.contains(".field(\"Set\", @rjson.write_string(__payload))"),
   )
   // Open externally-tagged enum gets Unknown(@cjson.Json) and omits Compare
   assert_true(models.contains("pub(all) enum GeoPointPatch"))
   assert_true(models.contains("Unknown(@cjson.Json)"))
-  assert_true(models.contains("GeoPointPatch::Unknown(raw) => raw"))
+  assert_true(models.contains("Unknown(raw) => raw"))
 
   // Generated example tests include both InputApiError and InputStringPatch
   let ex_tests = find_file(proj, "gentests/examples_test.mbt")
