@@ -70,7 +70,7 @@ test "parse_args parses flags, overrides, and rejects missing required flags" {
   assert_true(conflict is Err(_))
 
   let ver = @cli.parse_args(["--version"])
-  assert_eq(ver.subcommand, @cli.Version("0.1.0"))
+  assert_eq(ver.subcommand, @cli.Version("0.1.1"))
 
   let help_sub = @cli.parse_args(["generate", "--help"])
   match help_sub.subcommand {

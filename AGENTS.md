@@ -8,7 +8,7 @@ generator (`vigoo/openapi_to_moonbit`), its sans-IO client runtime
 ## Hard Rules
 
 - Manifests are plain-text `moon.mod` / `moon.pkg` / `moon.work`. **Never create `moon.mod.json` / `moon.pkg.json`.**
-- Workspace siblings must be imported with an exact version (`"vigoo/moonbit_codegen@0.1.0"`); `moon.work` resolves them locally.
+- Workspace siblings must be imported with an exact version (`"vigoo/moonbit_codegen@0.1.1"`); `moon.work` resolves them locally.
 - Derives go **before** the type: `#derive(Debug, Eq)`. Trailing `derive(...)` is deprecated.
 - No `try?`; use `try Ok(expr) catch { e => Err(e) }`.
 - Use `Int32`/`UInt32` (not `Int`/`UInt`) and `Byte` for uint8.

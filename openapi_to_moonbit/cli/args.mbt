@@ -221,7 +221,7 @@ pub fn build_command() -> @argparse.Command {
   @argparse.Command(
     "openapi-moonbit",
     about="Generate MoonBit HTTP clients from OpenAPI 3.0/3.1 specifications",
-    version="0.1.0",
+    version="0.1.1",
     arg_required_else_help=true,
     subcommand_required=true,
     subcommands=[

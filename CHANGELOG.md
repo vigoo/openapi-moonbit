@@ -2,6 +2,21 @@
 
 All notable changes to `vigoo/moonbit_codegen`, `vigoo/openapi_client_runtime`, and `vigoo/openapi_to_moonbit` will be documented in this file.
 
+## [0.1.1] - 2026-12-12
+
+### `vigoo/moonbit_codegen@0.1.1`
+- Version bump aligned with workspace release.
+
+### `vigoo/openapi_client_runtime@0.1.1`
+- Implemented `Show` for `TransportError` and `ws.WsError` (#6).
+
+### `vigoo/openapi_to_moonbit@0.1.1`
+- Supported externally-tagged single-key `oneOf`/`anyOf` enum schemas (e.g. Rust serde / Golem 1.6 style unions) with strongly-typed MoonBit enums and structural `FromJson`/`ToJson` codecs (#5).
+- Implemented `Show` for generated `ApiError` suberrors (#6).
+- Eliminated `Warning [0073]` (`unnecessary_annotation`) in generated client, model, operation, and test code (#7).
+- Enabled `wasm` alongside `native` and `js` in generated `gentests/moon.pkg` (`supported_targets = "native+js+wasm"`), documented test commands in generated `README.mbt.md`, and printed test commands from CLI `generate` output (#8).
+- Updated default `runtime_package` dependency to `vigoo/openapi_client_runtime@0.1.1`.
+
 ## [0.1.0] - 2026-11-29
 
 Initial public release of all three modules:

@@ -3,7 +3,7 @@
 // vigoo/moonbit_codegen.
 name = "vigoo/openapi_to_moonbit"
 
-version = "0.1.0"
+version = "0.1.1"
 
 readme = "README.mbt.md"
 
@@ -20,5 +20,5 @@ preferred_target = "native"
 import {
   "bobzhang/yaml@0.1.3",
   "moonbitlang/x@0.5.9",
-  "vigoo/moonbit_codegen@0.1.0",
+  "vigoo/moonbit_codegen@0.1.1",
 }

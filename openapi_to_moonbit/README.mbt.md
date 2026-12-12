@@ -88,7 +88,7 @@ keywords:
   - openapi
   - client
 default_base_url: "https://api.acme.example"
-runtime_package: "vigoo/openapi_client_runtime@0.1.0"
+runtime_package: "vigoo/openapi_client_runtime@0.1.1"
 x_package: "moonbitlang/x@0.5.9"
 client_name: Client
 error_name: ApiError

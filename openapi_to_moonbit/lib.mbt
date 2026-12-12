@@ -7,7 +7,7 @@
 ///|
 /// Semantic version of the `openapi_to_moonbit` generator.
 pub fn generator_version() -> String {
-  "0.1.0"
+  "0.1.1"
 }
 
 ///|

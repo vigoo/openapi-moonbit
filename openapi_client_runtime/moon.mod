@@ -3,7 +3,7 @@
 // encoding, WebSocket dialing and a mock transport for tests.
 name = "vigoo/openapi_client_runtime"
 
-version = "0.1.0"
+version = "0.1.1"
 
 readme = "README.mbt.md"
 

@@ -21,9 +21,9 @@ Generated MoonBit Client  ──▶  vigoo/openapi_client_runtime
 
 | Module | Version | Targets | Purpose |
 |---|---|---|---|
-| [`vigoo/moonbit_codegen`](moonbit_codegen/README.mbt.md) | `0.1.0` | `native`, `js`, `wasm`, `wasm-gc` | Reusable MoonBit code-generation library: naming, backend-neutral doc model, AST builders, canonical formatting, and manifest (`moon.mod` / `moon.pkg` / `moon.work`) emission. |
-| [`vigoo/openapi_client_runtime`](openapi_client_runtime/README.mbt.md) | `0.1.0` | `native`, `js`, `wasm`, `wasm-gc`* | Cross-target sans-IO runtime: `Transport`, `Middleware` / `RetryTransport`, `StreamingTransport` (SSE / NDJSON / binary), `WebSocketDialer`, `JsonReader` / `DateTime`, URL/query/form/multipart encoding, OAuth2 PKCE, and mock testing utilities. |
-| [`vigoo/openapi_to_moonbit`](openapi_to_moonbit/README.mbt.md) | `0.1.0` | `native`, `js`, `wasm`, `wasm-gc` (CLI: `native`) | OpenAPI 3.0 & 3.1 → MoonBit client generator: YAML/JSON loader, multi-spec merging, OpenAPI Overlays 1.0, external `$ref` bundling, semantic IR, API-surface diffing, code generator, and CLI. |
+| [`vigoo/moonbit_codegen`](moonbit_codegen/README.mbt.md) | `0.1.1` | `native`, `js`, `wasm`, `wasm-gc` | Reusable MoonBit code-generation library: naming, backend-neutral doc model, AST builders, canonical formatting, and manifest (`moon.mod` / `moon.pkg` / `moon.work`) emission. |
+| [`vigoo/openapi_client_runtime`](openapi_client_runtime/README.mbt.md) | `0.1.1` | `native`, `js`, `wasm`, `wasm-gc`* | Cross-target sans-IO runtime: `Transport`, `Middleware` / `RetryTransport`, `StreamingTransport` (SSE / NDJSON / binary), `WebSocketDialer`, `JsonReader` / `DateTime`, URL/query/form/multipart encoding, OAuth2 PKCE, and mock testing utilities. |
+| [`vigoo/openapi_to_moonbit`](openapi_to_moonbit/README.mbt.md) | `0.1.1` | `native`, `js`, `wasm`, `wasm-gc` (CLI: `native`) | OpenAPI 3.0 & 3.1 → MoonBit client generator: YAML/JSON loader, multi-spec merging, OpenAPI Overlays 1.0, external `$ref` bundling, semantic IR, API-surface diffing, code generator, and CLI. |
 
 \* Platform adapters target their respective backends: `transport/core_async` (`native`, `js`, `wasm`), `transport/js_fetch` & `ws/js_ws` (`js`), `ws/core_async` (`native`, `wasm`), and `transport/wasi_http` / `wasi_http_p3` (all targets).
 

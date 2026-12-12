@@ -30,7 +30,7 @@ pub(all) struct GeneratorConfig {
   /// Optional fallback base URL used in `ClientConfig::default()` when the
   /// OpenAPI document omits `servers:` (or to override the default server URL).
   default_base_url : String?
-  /// Runtime module dependency string (`"vigoo/openapi_client_runtime@0.1.0"`).
+  /// Runtime module dependency string (`"vigoo/openapi_client_runtime@0.1.1"`).
   runtime_package : String
   /// `moonbitlang/x` dependency string when `uuid` or `time` is used.
   x_package : String
@@ -87,7 +87,7 @@ pub fn GeneratorConfig::default(
     license: "Apache-2.0",
     keywords: [],
     default_base_url: None,
-    runtime_package: "vigoo/openapi_client_runtime@0.1.0",
+    runtime_package: "vigoo/openapi_client_runtime@0.1.1",
     x_package: "moonbitlang/x@0.5.9",
     client_name: "Client",
     error_name: "ApiError",
