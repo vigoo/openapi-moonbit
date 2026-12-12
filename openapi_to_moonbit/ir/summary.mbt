@@ -60,6 +60,25 @@ pub fn type_def_to_text(def : TypeDef) -> String {
       }
       "tagged \{data.name}[\{data.tag_property}] {\{parts.join(" | ")}\{open_mark}}"
     }
+    ExternallyTaggedEnum(data) => {
+      let parts : Array[String] = []
+      for v in data.variants {
+        let head = if v.name == v.wire_tag {
+          v.name
+        } else {
+          "\{v.name}[\"\{v.wire_tag}\"]"
+        }
+        match v.payload {
+          None => parts.push(head)
+          Some(ft) => parts.push("\{head}(\{field_type_to_text(ft)})")
+        }
+      }
+      let open_mark = match data.unknown_variant {
+        Some(u) => " ..(\{u})"
+        None => ""
+      }
+      "external_tagged \{data.name} {\{parts.join(" | ")}\{open_mark}}"
+    }
     StringEnum(data) => {
       let parts : Array[String] = []
       for v in data.variants {

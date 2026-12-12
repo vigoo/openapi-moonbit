@@ -105,6 +105,17 @@ fn rewrite_def_names(def : TypeDef, renames : Map[String, String]) -> TypeDef {
           { ..v, payload, }
         }),
       })
+    ExternallyTaggedEnum(u) =>
+      ExternallyTaggedEnum({
+        ..u,
+        variants: u.variants.map(v => {
+          let payload = match v.payload {
+            Some(ft) => Some(rewrite_ft_names(ft, renames))
+            None => None
+          }
+          { ..v, payload, }
+        }),
+      })
     UntaggedEnum(u) =>
       UntaggedEnum({
         ..u,

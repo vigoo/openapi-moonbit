@@ -426,6 +426,71 @@ fn diff_type_defs(
         }
       }
     }
+    (ExternallyTaggedEnum(o), ExternallyTaggedEnum(n)) => {
+      if o.open != n.open {
+        changes.push({
+          severity: Breaking,
+          kind: "union-openness-changed",
+          target: name,
+          message: "externally-tagged union '\{name}' open-fallback mode changed",
+        })
+      } else if o.open && n.open && o.unknown_variant != n.unknown_variant {
+        changes.push({
+          severity: Breaking,
+          kind: "union-unknown-variant-renamed",
+          target: name,
+          message: "externally-tagged union '\{name}' unknown fallback variant renamed",
+        })
+      }
+      let old_map : Map[String, ExternalVariantIR] = Map([])
+      for v in o.variants {
+        old_map[v.wire_tag] = v
+      }
+      let new_map : Map[String, ExternalVariantIR] = Map([])
+      for v in n.variants {
+        new_map[v.wire_tag] = v
+      }
+      for v in o.variants {
+        match new_map.get(v.wire_tag) {
+          None =>
+            changes.push({
+              severity: Breaking,
+              kind: "union-variant-removed",
+              target: "\{name}::\{v.name}",
+              message: "externally-tagged union variant '\{v.wire_tag}' removed from \{name}",
+            })
+          Some(nv) => {
+            if v.name != nv.name {
+              changes.push({
+                severity: Breaking,
+                kind: "union-variant-renamed",
+                target: "\{name}::\{v.name}",
+                message: "externally-tagged union variant '\{v.wire_tag}' renamed from \{v.name} to \{nv.name}",
+              })
+            }
+            if v.payload != nv.payload {
+              changes.push({
+                severity: Breaking,
+                kind: "union-variant-payload-changed",
+                target: "\{name}::\{v.name}",
+                message: "externally-tagged union variant '\{v.wire_tag}' payload changed",
+              })
+            }
+          }
+        }
+      }
+      for v in n.variants {
+        if !old_map.contains(v.wire_tag) {
+          let sev : ChangeSeverity = if o.open { NonBreaking } else { Breaking }
+          changes.push({
+            severity: sev,
+            kind: "union-variant-added",
+            target: "\{name}::\{v.name}",
+            message: "externally-tagged union variant '\{v.wire_tag}' added to \{name}",
+          })
+        }
+      }
+    }
     (UntaggedEnum(o), UntaggedEnum(n)) =>
       if o.variants != n.variants {
         changes.push({

@@ -160,6 +160,28 @@ fn GenContext::spec_node_to_json_for_type(
             None => spec_node_to_json_string(node)
           }
         }
+        Some(@ir.ExternallyTaggedEnum(u)) =>
+          match obj.entries {
+            [(k, val_n)] => {
+              for v in u.variants {
+                if v.wire_tag == k {
+                  match v.payload {
+                    Some(inner) => {
+                      let v_json = self.spec_node_to_json_for_type(
+                        val_n,
+                        inner,
+                        depth=depth + 1,
+                      )
+                      return "{\{json_string_lit(k)}:\{v_json}}"
+                    }
+                    None => return spec_node_to_json_string(node)
+                  }
+                }
+              }
+              spec_node_to_json_string(node)
+            }
+            _ => spec_node_to_json_string(node)
+          }
         Some(@ir.UntaggedEnum(u)) => {
           // Try object-compatible variants first to restore 64-bit YAML integers.
           for v in u.variants {
@@ -344,6 +366,30 @@ fn GenContext::emit_sample_value(
             None => None
           }
         }
+        @ir.ExternallyTaggedEnum(u) => {
+          // Prefer unit variants first, then payload variants that terminate cleanly.
+          for v in u.variants {
+            if v.payload is None {
+              return Some("@model.\{tname}::\{v.name}")
+            }
+          }
+          for v in u.variants {
+            match v.payload {
+              None => return Some("@model.\{tname}::\{v.name}")
+              Some(inner) =>
+                match self.emit_sample_value(inner, next_vis, depth + 1) {
+                  Some(expr) =>
+                    return Some("@model.\{tname}::\{v.name}(\{expr})")
+                  None => continue
+                }
+            }
+          }
+          match u.unknown_variant {
+            Some(unk) =>
+              Some("@model.\{tname}::\{unk}(@cjson.Json::object(Map([])))")
+            None => None
+          }
+        }
         @ir.UntaggedEnum(u) => {
           for v in u.variants {
             match self.emit_sample_value(v.type_, next_vis, depth + 1) {
@@ -382,6 +428,14 @@ fn GenContext::emit_sample_header_value(
             [first, ..] => first.wire
             [] => "sample"
           }
+        Some(@ir.ExternallyTaggedEnum(u)) => {
+          for v in u.variants {
+            if v.payload is None {
+              return json_string_lit(v.wire_tag)
+            }
+          }
+          "{}"
+        }
         _ => "{}"
       }
     _ => "sample"
@@ -434,6 +488,7 @@ fn GenContext::emit_gentests_moon_pkg(
         @ir.Record(r) => r.deprecated
         @ir.StringEnum(e) => e.deprecated
         @ir.TaggedEnum(u) => u.deprecated
+        @ir.ExternallyTaggedEnum(u) => u.deprecated
         @ir.UntaggedEnum(u) => u.deprecated
         @ir.Alias(a) => a.deprecated
       }
@@ -540,6 +595,19 @@ fn GenContext::emit_examples_test_file(self : GenContext) -> GeneratedFile {
         }
       }
       @ir.TaggedEnum(u) =>
+        match u.example {
+          Some(ex) if !(ex is @spec.Null) => {
+            schema_count += 1
+            let jlit = mbt_string_lit(
+              self.spec_node_to_json_for_type(ex, @ir.Named(def.name())),
+            )
+            checks.push(
+              "  {\n    let __j = @rjson.parse_json(\{jlit})\n    let __v : @model.\{tname} = @cjson.FromJson::from_json(__j, @rjson.JsonReader::root(__j).context())\n    let __re = __v.to_json()\n    let __v2 : @model.\{tname} = @cjson.FromJson::from_json(__re, @rjson.JsonReader::root(__re).context())\n    assert_eq(__v2.to_json(), __re)\n  }",
+            )
+          }
+          _ => ()
+        }
+      @ir.ExternallyTaggedEnum(u) =>
         match u.example {
           Some(ex) if !(ex is @spec.Null) => {
             schema_count += 1

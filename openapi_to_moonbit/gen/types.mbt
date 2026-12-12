@@ -306,6 +306,15 @@ fn def_can_eq(
       }
       true
     }
+    @ir.ExternallyTaggedEnum(u) => {
+      for v in u.variants {
+        match v.payload {
+          Some(ft) => if !field_type_can_eq(ft, cfg, can_eq) { return false }
+          None => ()
+        }
+      }
+      true
+    }
     @ir.StringEnum(_) => true
     @ir.UntaggedEnum(u) => {
       for v in u.variants {
@@ -352,6 +361,22 @@ fn def_can_compare(
                 return false
               }
             }
+        }
+      }
+      true
+    }
+    @ir.ExternallyTaggedEnum(u) => {
+      if u.open {
+        // Open fallback carries `@cjson.Json`, which does not implement `Compare`.
+        return false
+      }
+      for v in u.variants {
+        match v.payload {
+          Some(ft) =>
+            if !field_type_can_compare(ft, cfg, can_compare) {
+              return false
+            }
+          None => ()
         }
       }
       true
@@ -700,6 +725,18 @@ fn GenContext::new(
                 )
                 scan_decoded_uuid(ir, f.type_, cfg, m_uuid)
               }
+          }
+        }
+      }
+      @ir.ExternallyTaggedEnum(u) => {
+        m_has_non_alias = true
+        for v in u.variants {
+          match v.payload {
+            Some(ft) => {
+              scan_ft_usage(ft, cfg, m_uuid, m_time, m_dummy, m_cjson, m_rjson)
+              scan_decoded_uuid(ir, ft, cfg, m_uuid)
+            }
+            None => ()
           }
         }
       }

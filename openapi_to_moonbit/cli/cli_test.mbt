@@ -662,3 +662,305 @@ async test "Phase 7 kitchen-sink generated client compiles on all targets and pa
     )
   }
 }
+
+///|
+async test "externally-tagged oneOf generated client compiles on all targets and round-trips codecs (issue #1)" {
+  let (pwd_code, pwd_out, _) = exec_cmd("pwd", [])
+  assert_eq(pwd_code, 0)
+  let cwd = pwd_out.trim().to_owned()
+  let repo_root = if @fs.path_exists(cwd + "/openapi_client_runtime/moon.mod") {
+    cwd
+  } else if @fs.path_exists(cwd + "/../openapi_client_runtime/moon.mod") {
+    cwd + "/.."
+  } else {
+    fail("could not locate workspace root from " + cwd)
+  }
+  let work_dir = "/tmp/openapi_moonbit_ext_tagged_e2e_test"
+  ignore(exec_cmd("rm", ["-rf", work_dir]))
+  @cli.ensure_dir_recursive(work_dir)
+  let spec_path = work_dir + "/golem16.json"
+  let out_dir = work_dir + "/golem_client"
+  let spec_json =
+    #|{
+    #|  "openapi": "3.1.0",
+    #|  "info": { "title": "Golem 1.6 External Tagged E2E", "version": "1.6.0" },
+    #|  "components": {
+    #|    "schemas": {
+    #|      "GeoPoint": {
+    #|        "type": "object",
+    #|        "required": ["lat", "lon"],
+    #|        "properties": {
+    #|          "lat": { "type": "number" },
+    #|          "lon": { "type": "number" }
+    #|        }
+    #|      },
+    #|      "Input_ApiError": {
+    #|        "title": "ApiError",
+    #|        "example": { "NotFound": "entity 42 not found" },
+    #|        "oneOf": [
+    #|          { "type": "object", "additionalProperties": false, "required": ["Forbidden"], "properties": { "Forbidden": { "type": "string" } } },
+    #|          { "type": "object", "additionalProperties": false, "required": ["NotFound"], "properties": { "NotFound": { "type": "string" } } },
+    #|          { "type": "object", "additionalProperties": false, "required": ["Validation"], "properties": { "Validation": { "type": "string" } } },
+    #|          { "type": "object", "additionalProperties": false, "required": ["Conflict"], "properties": { "Conflict": { "type": "string" } } },
+    #|          { "type": "object", "additionalProperties": false, "required": ["Upstream"], "properties": { "Upstream": { "type": "string" } } }
+    #|        ]
+    #|      },
+    #|      "Input_StringPatch": {
+    #|        "title": "StringPatch",
+    #|        "example": { "Set": "hello" },
+    #|        "oneOf": [
+    #|          { "const": "Keep" },
+    #|          { "type": "object", "additionalProperties": false, "required": ["Set"], "properties": { "Set": { "type": "string" } } },
+    #|          { "const": "Clear" }
+    #|        ]
+    #|      },
+    #|      "GeoPointPatch": {
+    #|        "title": "GeoPointPatch",
+    #|        "oneOf": [
+    #|          { "type": "string", "enum": ["Keep"] },
+    #|          { "type": "object", "additionalProperties": false, "required": ["Set"], "properties": { "Set": { "$ref": "#/components/schemas/GeoPoint" } } },
+    #|          { "type": "string", "enum": ["Clear"] }
+    #|        ]
+    #|      },
+    #|      "NullablePatch": {
+    #|        "oneOf": [
+    #|          { "const": "Keep" },
+    #|          { "type": "object", "additionalProperties": false, "required": ["Set"], "properties": { "Set": { "type": "string" } } },
+    #|          { "type": "null" }
+    #|        ]
+    #|      },
+    #|      "OpenPatch": {
+    #|        "x-moonbit-open": true,
+    #|        "oneOf": [
+    #|          { "const": "Keep" },
+    #|          { "type": "object", "additionalProperties": false, "required": ["Set"], "properties": { "Set": { "type": "integer", "format": "int64" } } }
+    #|        ]
+    #|      },
+    #|      "OpenAllObj": {
+    #|        "x-moonbit-open": true,
+    #|        "oneOf": [
+    #|          { "type": "object", "additionalProperties": false, "required": ["A"], "properties": { "A": { "type": "string" } } },
+    #|          { "type": "object", "additionalProperties": false, "required": ["B"], "properties": { "B": { "type": "boolean" } } }
+    #|        ]
+    #|      }
+    #|    }
+    #|  },
+    #|  "paths": {
+    #|    "/patch": {
+    #|      "post": {
+    #|        "operationId": "applyPatch",
+    #|        "tags": ["Patches"],
+    #|        "requestBody": {
+    #|          "required": true,
+    #|          "content": {
+    #|            "application/json": {
+    #|              "schema": { "$ref": "#/components/schemas/Input_StringPatch" }
+    #|            }
+    #|          }
+    #|        },
+    #|        "responses": {
+    #|          "200": {
+    #|            "description": "ok",
+    #|            "content": {
+    #|              "application/json": {
+    #|                "schema": { "$ref": "#/components/schemas/GeoPointPatch" }
+    #|              }
+    #|            }
+    #|          },
+    #|          "400": {
+    #|            "description": "error",
+    #|            "content": {
+    #|              "application/json": {
+    #|                "schema": { "$ref": "#/components/schemas/Input_ApiError" }
+    #|              }
+    #|            }
+    #|          }
+    #|        }
+    #|      }
+    #|    }
+    #|  }
+    #|}
+  @fs.write_string_to_file(spec_path, spec_json)
+
+  // Must succeed WITHOUT --lenient!
+  let (gen_code, gen_lines) = @cli.run_with_args([
+    "generate", "--spec", spec_path, "--out", out_dir, "--module", "acme/golem_ext_e2e",
+    "--emit-typed-errors", "--emit-tests",
+  ])
+  if gen_code != 0 {
+    ignore(exec_cmd("rm", ["-rf", work_dir]))
+    fail("generate without --lenient failed: " + gen_lines.join("\n"))
+  }
+
+  // Add runtime codec round-trip + negative decode tests to the generated client
+  let runtime_test_mbt =
+    #|///|
+    #|fn[T : @cjson.FromJson] decode_str(raw : String) -> T raise {
+    #|  let j = @rjson.parse_json(raw)
+    #|  @cjson.FromJson::from_json(j, @rjson.JsonReader::root(j).context())
+    #|}
+    #|
+    #|///|
+    #|test "InputApiError round-trip and strict rejection" {
+    #|  let cases : Array[(@model.InputApiError, String)] = [
+    #|    (@model.InputApiError::Forbidden("no"), "{\"Forbidden\":\"no\"}"),
+    #|    (@model.InputApiError::NotFound("gone"), "{\"NotFound\":\"gone\"}"),
+    #|    (@model.InputApiError::Validation("bad"), "{\"Validation\":\"bad\"}"),
+    #|    (@model.InputApiError::Conflict("dup"), "{\"Conflict\":\"dup\"}"),
+    #|    (@model.InputApiError::Upstream("502"), "{\"Upstream\":\"502\"}"),
+    #|  ]
+    #|  for pair in cases {
+    #|    let (val, expected) = pair
+    #|    assert_eq(val.to_json().stringify(), expected)
+    #|    let decoded : @model.InputApiError = decode_str(expected)
+    #|    assert_eq(decoded, val)
+    #|  }
+    #|  // Reject empty object, multi-key object, bare string, and unknown key
+    #|  let bad_inputs = [
+    #|    "{}",
+    #|    "{\"Forbidden\":\"a\",\"NotFound\":\"b\"}",
+    #|    "\"Forbidden\"",
+    #|    "{\"Unknown\":\"x\"}",
+    #|    "123",
+    #|  ]
+    #|  for bad in bad_inputs {
+    #|    let res : Result[@model.InputApiError, Error] = try Ok(decode_str(bad)) catch {
+    #|      e => Err(e)
+    #|    }
+    #|    assert_true(res is Err(_))
+    #|  }
+    #|}
+    #|
+    #|///|
+    #|test "InputStringPatch and GeoPointPatch round-trip, negative cases, and RFC 6901 error path" {
+    #|  let keep : @model.InputStringPatch = decode_str("\"Keep\"")
+    #|  assert_eq(keep, @model.InputStringPatch::Keep)
+    #|  assert_eq(keep.to_json().stringify(), "\"Keep\"")
+    #|
+    #|  let set_v : @model.InputStringPatch = decode_str("{\"Set\":\"hello\"}")
+    #|  assert_eq(set_v, @model.InputStringPatch::Set("hello"))
+    #|  assert_eq(set_v.to_json().stringify(), "{\"Set\":\"hello\"}")
+    #|
+    #|  let clear : @model.InputStringPatch = decode_str("\"Clear\"")
+    #|  assert_eq(clear, @model.InputStringPatch::Clear)
+    #|  assert_eq(clear.to_json().stringify(), "\"Clear\"")
+    #|
+    #|  let geo : @model.GeoPointPatch = decode_str("{\"Set\":{\"lat\":47.5,\"lon\":19.0}}")
+    #|  assert_eq(geo, @model.GeoPointPatch::Set({ lat: 47.5, lon: 19.0 }))
+    #|  let geo_round : @model.GeoPointPatch = decode_str(geo.to_json().stringify())
+    #|  assert_eq(geo_round, geo)
+    #|
+    #|  // Unit tag sent as object and object tag sent as bare string must both fail
+    #|  let bad_cases = [
+    #|    "{\"Keep\":null}",
+    #|    "\"Set\"",
+    #|    "\"Other\"",
+    #|    "{}",
+    #|    "{\"Set\":\"a\",\"Clear\":\"b\"}",
+    #|    "42",
+    #|  ]
+    #|  for bad in bad_cases {
+    #|    let res : Result[@model.InputStringPatch, Error] = try Ok(decode_str(bad)) catch {
+    #|      e => Err(e)
+    #|    }
+    #|    assert_true(res is Err(_))
+    #|  }
+    #|
+    #|  // Bad payload type reports RFC 6901 path /Set
+    #|  let bad_payload : Result[@model.InputStringPatch, Error] = try
+    #|    Ok(decode_str("{\"Set\":123}"))
+    #|  catch {
+    #|    e => Err(e)
+    #|  }
+    #|  match bad_payload {
+    #|    Err(e) => assert_true(e.to_string().contains("/Set"))
+    #|    Ok(_) => fail("expected decode error for {\"Set\":123}")
+    #|  }
+    #|}
+    #|
+    #|///|
+    #|test "open and nullable externally-tagged enums round-trip" {
+    #|  let open_known : @model.OpenPatch = decode_str("{\"Set\":9007199254740993}")
+    #|  assert_eq(open_known, @model.OpenPatch::Set(9007199254740993L))
+    #|  assert_eq(open_known.to_json().stringify(), "{\"Set\":9007199254740993}")
+    #|
+    #|  let open_unk_str : @model.OpenPatch = decode_str("\"FutureUnit\"")
+    #|  assert_eq(open_unk_str.to_json().stringify(), "\"FutureUnit\"")
+    #|
+    #|  let open_unk_obj : @model.OpenPatch = decode_str("{\"FutureObj\":[1,2]}")
+    #|  assert_eq(open_unk_obj.to_json().stringify(), "{\"FutureObj\":[1,2]}")
+    #|
+    #|  let open_all_obj_str : @model.OpenAllObj = decode_str("\"FutureUnit\"")
+    #|  assert_eq(open_all_obj_str.to_json().stringify(), "\"FutureUnit\"")
+    #|
+    #|  // Open enums still reject malformed shapes ({} and numbers)
+    #|  let bad_empty : Result[@model.OpenPatch, Error] = try Ok(decode_str("{}")) catch {
+    #|    e => Err(e)
+    #|  }
+    #|  assert_true(bad_empty is Err(_))
+    #|  let bad_num : Result[@model.OpenPatch, Error] = try Ok(decode_str("99")) catch {
+    #|    e => Err(e)
+    #|  }
+    #|  assert_true(bad_num is Err(_))
+    #|}
+    #|
+  @fs.write_string_to_file(
+    out_dir + "/gentests/external_tagged_runtime_test.mbt",
+    runtime_test_mbt,
+  )
+
+  @fs.write_string_to_file(
+    work_dir + "/moon.work",
+    "members = [\n  \"./openapi_client_runtime\",\n  \"./golem_client\",\n]\n",
+  )
+  let (ln1, _, ln1_err) = exec_cmd("ln", [
+    "-s",
+    repo_root + "/openapi_client_runtime",
+    work_dir + "/openapi_client_runtime",
+  ])
+  if ln1 != 0 {
+    ignore(exec_cmd("rm", ["-rf", work_dir]))
+    fail("ln runtime failed: " + ln1_err)
+  }
+  if @fs.path_exists(repo_root + "/.mooncakes") {
+    let (ln2, _, ln2_err) = exec_cmd("ln", [
+      "-s",
+      repo_root + "/.mooncakes",
+      work_dir + "/.mooncakes",
+    ])
+    if ln2 != 0 {
+      ignore(exec_cmd("rm", ["-rf", work_dir]))
+      fail("ln .mooncakes failed: " + ln2_err)
+    }
+  }
+
+  let (chk_code, chk_out, chk_err) = exec_cmd(
+    "moon",
+    ["check", "--target", "all", "--deny-warn"],
+    cwd=work_dir,
+  )
+  if chk_code != 0 {
+    ignore(exec_cmd("rm", ["-rf", work_dir]))
+    fail(
+      "moon check --target all failed:\nstdout:\n" +
+      chk_out +
+      "\nstderr:\n" +
+      chk_err,
+    )
+  }
+
+  let (tst_code, tst_out, tst_err) = exec_cmd(
+    "moon",
+    ["test", "--target", "native", "golem_client/gentests"],
+    cwd=work_dir,
+  )
+  ignore(exec_cmd("rm", ["-rf", work_dir]))
+  if tst_code != 0 {
+    fail(
+      "moon test on externally-tagged generated client failed:\nstdout:\n" +
+      tst_out +
+      "\nstderr:\n" +
+      tst_err,
+    )
+  }
+}

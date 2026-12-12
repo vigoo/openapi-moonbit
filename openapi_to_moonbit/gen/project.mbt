@@ -57,6 +57,7 @@ fn GenContext::emit_model_moon_pkg(
         @ir.Record(r) => r.deprecated
         @ir.StringEnum(e) => e.deprecated
         @ir.TaggedEnum(u) => u.deprecated
+        @ir.ExternallyTaggedEnum(u) => u.deprecated
         @ir.UntaggedEnum(u) => u.deprecated
         @ir.Alias(a) => a.deprecated
       }
@@ -100,6 +101,7 @@ fn GenContext::emit_root_moon_pkg(
         @ir.Record(r) => r.deprecated
         @ir.StringEnum(e) => e.deprecated
         @ir.TaggedEnum(u) => u.deprecated
+        @ir.ExternallyTaggedEnum(u) => u.deprecated
         @ir.UntaggedEnum(u) => u.deprecated
         @ir.Alias(a) => a.deprecated
       }
@@ -384,7 +386,7 @@ pub fn inspect_report(
   for d in ir.defs() {
     match d {
       @ir.Record(_) => records += 1
-      @ir.TaggedEnum(_) => tagged += 1
+      @ir.TaggedEnum(_) | @ir.ExternallyTaggedEnum(_) => tagged += 1
       @ir.StringEnum(_) => string_enums += 1
       @ir.UntaggedEnum(_) => untagged += 1
       @ir.Alias(_) => aliases += 1
