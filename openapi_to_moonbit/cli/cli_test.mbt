@@ -964,3 +964,204 @@ async test "externally-tagged oneOf generated client compiles on all targets and
     )
   }
 }
+
+///|
+async test "generated ApiError (including WebSocket) compiles on all targets and formats via Show (issue #2)" {
+  let (pwd_code, pwd_out, _) = exec_cmd("pwd", [])
+  assert_eq(pwd_code, 0)
+  let cwd = pwd_out.trim().to_owned()
+  let repo_root = if @fs.path_exists(cwd + "/openapi_client_runtime/moon.mod") {
+    cwd
+  } else if @fs.path_exists(cwd + "/../openapi_client_runtime/moon.mod") {
+    cwd + "/.."
+  } else {
+    fail("could not locate workspace root from " + cwd)
+  }
+  let work_dir = "/tmp/openapi_moonbit_error_show_e2e_test"
+  ignore(exec_cmd("rm", ["-rf", work_dir]))
+  @cli.ensure_dir_recursive(work_dir)
+  let spec_path = work_dir + "/ws_show.yaml"
+  let out_dir = work_dir + "/ws_show_client"
+  let spec_yaml =
+    #|openapi: "3.0.3"
+    #|info:
+    #|  title: Error Show E2E
+    #|  version: "1.0.0"
+    #|servers:
+    #|  - url: https://api.example.test
+    #|    description: Api
+    #|  - url: https://ws.example.test
+    #|    description: WebSocket
+    #|paths:
+    #|  /ping:
+    #|    get:
+    #|      operationId: ping
+    #|      responses:
+    #|        "200":
+    #|          description: ok
+    #|  /ws:
+    #|    get:
+    #|      operationId: connectWs
+    #|      responses:
+    #|        "101":
+    #|          description: websocket upgrade
+  @fs.write_string_to_file(spec_path, spec_yaml)
+
+  let (gen_code, gen_lines) = @cli.run_with_args([
+    "generate", "--spec", spec_path, "--out", out_dir, "--module", "acme/ws_show_e2e",
+    "--emit-tests",
+  ])
+  if gen_code != 0 {
+    ignore(exec_cmd("rm", ["-rf", work_dir]))
+    fail("generate failed: " + gen_lines.join("\n"))
+  }
+
+  let (fmt_code, fmt_out, fmt_err) = exec_cmd(
+    "moon",
+    ["fmt", "--check"],
+    cwd=out_dir,
+  )
+  if fmt_code != 0 {
+    ignore(exec_cmd("rm", ["-rf", work_dir]))
+    fail(
+      "moon fmt --check on ws_show_client failed:\nstdout:\n" +
+      fmt_out +
+      "\nstderr:\n" +
+      fmt_err,
+    )
+  }
+
+  let show_test_mbt =
+    #|///|
+    #|test "generated ApiError implements Show and to_string for all variants" {
+    #|  let t_err : @client.ApiError = @client.ApiError::Transport(
+    #|    @runtime.TransportError::Network("dns failed"),
+    #|  )
+    #|  assert_eq(t_err.to_string(), "Network error: dns failed")
+    #|  assert_eq("Request failed: \{t_err}", "Request failed: Network error: dns failed")
+    #|
+    #|  let timeout_err : @client.ApiError = @client.ApiError::Transport(
+    #|    @runtime.TransportError::Timeout,
+    #|  )
+    #|  assert_eq("\{timeout_err}", "Request timed out")
+    #|
+    #|  let dec_err : @client.ApiError = @client.ApiError::Decode(
+    #|    status=200,
+    #|    message="expected string at /id",
+    #|    body="{}",
+    #|  )
+    #|  assert_eq(
+    #|    dec_err.to_string(),
+    #|    "Failed to decode response (HTTP 200): expected string at /id",
+    #|  )
+    #|  let dec_empty : @client.ApiError = @client.ApiError::Decode(
+    #|    status=200,
+    #|    message="",
+    #|    body="",
+    #|  )
+    #|  assert_eq(dec_empty.to_string(), "Failed to decode response (HTTP 200)")
+    #|
+    #|  let param_err : @client.ApiError = @client.ApiError::InvalidParam(
+    #|    name="petId",
+    #|    message="missing path parameter",
+    #|  )
+    #|  assert_eq(
+    #|    param_err.to_string(),
+    #|    "Invalid parameter 'petId': missing path parameter",
+    #|  )
+    #|  let param_empty : @client.ApiError = @client.ApiError::InvalidParam(
+    #|    name="petId",
+    #|    message="",
+    #|  )
+    #|  assert_eq(param_empty.to_string(), "Invalid parameter 'petId'")
+    #|
+    #|  let api_err : @client.ApiError = @client.ApiError::Api(
+    #|    status=404,
+    #|    body="not found",
+    #|    parsed=None,
+    #|  )
+    #|  assert_eq(api_err.to_string(), "API error (HTTP 404): not found")
+    #|  assert_eq("Oops: \{api_err}", "Oops: API error (HTTP 404): not found")
+    #|  let api_empty : @client.ApiError = @client.ApiError::Api(
+    #|    status=500,
+    #|    body="  \r\n  ",
+    #|    parsed=None,
+    #|  )
+    #|  assert_eq(api_empty.to_string(), "API error (HTTP 500)")
+    #|  let api_nl : @client.ApiError = @client.ApiError::Api(
+    #|    status=400,
+    #|    body="bad request\n",
+    #|    parsed=None,
+    #|  )
+    #|  assert_eq(api_nl.to_string(), "API error (HTTP 400): bad request")
+    #|
+    #|  let ws_err : @client.ApiError = @client.ApiError::WebSocket(
+    #|    @ws.WsError::Closed(code=1006, reason="abnormal closure"),
+    #|  )
+    #|  assert_eq(ws_err.to_string(), "WebSocket closed (code 1006): abnormal closure")
+    #|  assert_eq("WS failed: \{ws_err}", "WS failed: WebSocket closed (code 1006): abnormal closure")
+    #|
+    #|  let erased : Error = api_err
+    #|  assert_eq(erased.to_string(), "API error (HTTP 404): not found")
+    #|}
+    #|
+  @fs.write_string_to_file(
+    out_dir + "/gentests/error_show_test.mbt",
+    show_test_mbt,
+  )
+
+  @fs.write_string_to_file(
+    work_dir + "/moon.work",
+    "members = [\n  \"./openapi_client_runtime\",\n  \"./ws_show_client\",\n]\n",
+  )
+  let (ln1, _, ln1_err) = exec_cmd("ln", [
+    "-s",
+    repo_root + "/openapi_client_runtime",
+    work_dir + "/openapi_client_runtime",
+  ])
+  if ln1 != 0 {
+    ignore(exec_cmd("rm", ["-rf", work_dir]))
+    fail("ln runtime failed: " + ln1_err)
+  }
+  if @fs.path_exists(repo_root + "/.mooncakes") {
+    let (ln2, _, ln2_err) = exec_cmd("ln", [
+      "-s",
+      repo_root + "/.mooncakes",
+      work_dir + "/.mooncakes",
+    ])
+    if ln2 != 0 {
+      ignore(exec_cmd("rm", ["-rf", work_dir]))
+      fail("ln .mooncakes failed: " + ln2_err)
+    }
+  }
+
+  let (chk_code, chk_out, chk_err) = exec_cmd(
+    "moon",
+    ["check", "--target", "all", "--deny-warn"],
+    cwd=work_dir,
+  )
+  if chk_code != 0 {
+    ignore(exec_cmd("rm", ["-rf", work_dir]))
+    fail(
+      "moon check --target all failed:\nstdout:\n" +
+      chk_out +
+      "\nstderr:\n" +
+      chk_err,
+    )
+  }
+
+  let (tst_code, tst_out, tst_err) = exec_cmd(
+    "moon",
+    ["test", "--target", "native", "ws_show_client/gentests"],
+    cwd=work_dir,
+  )
+  ignore(exec_cmd("rm", ["-rf", work_dir]))
+  if tst_code != 0 {
+    fail(
+      "moon test on ws_show_client failed:\nstdout:\n" +
+      tst_out +
+      "\nstderr:\n" +
+      tst_err,
+    )
+  }
+}

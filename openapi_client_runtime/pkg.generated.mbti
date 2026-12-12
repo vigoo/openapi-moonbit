@@ -39,6 +39,8 @@ pub(all) suberror TransportError {
   Timeout
   Cancelled
 }
+pub fn TransportError::to_string(Self) -> String
+pub impl Show for TransportError
 
 // Types and methods
 pub struct Headers {

@@ -221,6 +221,14 @@ test "generate is byte-deterministic and produces expected project layout, deriv
   assert_true(client_src.contains("Client::expand_op_path("))
   assert_true(client_src.contains("Client::send_request("))
 
+  // Verify generated error.mbt implements Show and exposes to_string (including WebSocket arm)
+  let err_src = find_file(p1, "error.mbt")
+  assert_true(err_src.contains("pub impl Show for ApiError with fn output"))
+  assert_true(err_src.contains("pub extend ApiError with Show::{ to_string }"))
+  assert_true(
+    err_src.contains("ApiError::WebSocket(err) => logger.write_object(err)"),
+  )
+
   // Verify operations: header-wrapped GetPetResponse, multi-status CreatePetResult,
   // multipart upload, and 101 WebSocket dialer routing
   let ops = find_file(p1, "ops_pets.mbt")
@@ -354,6 +362,25 @@ test "tri-state, format_overrides, renames, split threshold, closed enums, Encod
   assert_true(ops.contains("pub extend Client with ItemsClient"))
   // Spec has no security section -> auth still applied by default (C8)
   assert_eq(ops.contains("apply_auth=false"), false)
+  // Non-WS client error.mbt implements Show without a WebSocket arm
+  let rich_err = find_file(proj, "error.mbt")
+  assert_true(rich_err.contains("pub impl Show for ApiError with fn output"))
+  assert_true(rich_err.contains("pub extend ApiError with Show::{ to_string }"))
+  assert_eq(rich_err.contains("WebSocket("), false)
+  // Custom error_name propagates consistently into Show impl and extend
+  let custom_err_cfg : @config.GeneratorConfig = {
+    ..cfg,
+    error_name: "RichClientError",
+  }
+  let custom_proj = @gen.generate(rich_spec, ir, custom_err_cfg)
+  let custom_err = find_file(custom_proj, "error.mbt")
+  assert_true(
+    custom_err.contains("pub impl Show for RichClientError with fn output"),
+  )
+  assert_true(
+    custom_err.contains("pub extend RichClientError with Show::{ to_string }"),
+  )
+  assert_true(custom_err.contains("RichClientError::Transport(err)"))
 }
 
 ///|

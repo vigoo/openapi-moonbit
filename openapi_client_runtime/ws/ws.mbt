@@ -28,6 +28,46 @@ pub(all) suberror WsError {
 }
 
 ///|
+pub impl Show for WsError with fn output(self, logger) {
+  match self {
+    ConnectFailed(msg) =>
+      if msg.is_empty() {
+        logger.write_string("WebSocket connection failed")
+      } else {
+        logger.write_string("WebSocket connection failed: ")
+        logger.write_string(msg)
+      }
+    Protocol(msg) =>
+      if msg.is_empty() {
+        logger.write_string("WebSocket protocol error")
+      } else {
+        logger.write_string("WebSocket protocol error: ")
+        logger.write_string(msg)
+      }
+    Closed(code~, reason~) => {
+      logger.write_string("WebSocket closed (code ")
+      logger.write_object(code)
+      logger.write_string(")")
+      if !reason.is_empty() {
+        logger.write_string(": ")
+        logger.write_string(reason)
+      }
+    }
+    Io(msg) =>
+      if msg.is_empty() {
+        logger.write_string("WebSocket I/O error")
+      } else {
+        logger.write_string("WebSocket I/O error: ")
+        logger.write_string(msg)
+      }
+    Cancelled => logger.write_string("WebSocket operation cancelled")
+  }
+}
+
+///|
+pub extend WsError with Show::{to_string}
+
+///|
 /// An open bidirectional WebSocket connection.
 pub(open) trait WsConn {
   /// Transmit a text or binary WebSocket frame.

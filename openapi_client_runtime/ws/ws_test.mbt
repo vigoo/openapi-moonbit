@@ -88,3 +88,41 @@ async test "ws traits dispatch through &WebSocketDialer and &WsConn" {
   }
   assert_eq(res, Err(@ws.WsError::Io("connection closed")))
 }
+
+///|
+test "WsError implements Show and to_string with human-readable messages" {
+  let conn = @ws.WsError::ConnectFailed("TLS handshake failed")
+  let conn_empty = @ws.WsError::ConnectFailed("")
+  let proto = @ws.WsError::Protocol("bad frame opcode")
+  let proto_empty = @ws.WsError::Protocol("")
+  let closed = @ws.WsError::Closed(code=1006, reason="abnormal closure")
+  let closed_no_reason = @ws.WsError::Closed(code=1000, reason="")
+  let io = @ws.WsError::Io("broken pipe")
+  let io_empty = @ws.WsError::Io("")
+  let cancelled = @ws.WsError::Cancelled
+
+  assert_eq(
+    conn.to_string(),
+    "WebSocket connection failed: TLS handshake failed",
+  )
+  assert_eq(
+    "WS: \{conn}",
+    "WS: WebSocket connection failed: TLS handshake failed",
+  )
+  assert_eq(conn_empty.to_string(), "WebSocket connection failed")
+
+  assert_eq(proto.to_string(), "WebSocket protocol error: bad frame opcode")
+  assert_eq(proto_empty.to_string(), "WebSocket protocol error")
+
+  assert_eq(
+    closed.to_string(),
+    "WebSocket closed (code 1006): abnormal closure",
+  )
+  assert_eq(closed_no_reason.to_string(), "WebSocket closed (code 1000)")
+
+  assert_eq(io.to_string(), "WebSocket I/O error: broken pipe")
+  assert_eq(io_empty.to_string(), "WebSocket I/O error")
+
+  assert_eq(cancelled.to_string(), "WebSocket operation cancelled")
+  assert_eq("WS: \{cancelled}", "WS: WebSocket operation cancelled")
+}

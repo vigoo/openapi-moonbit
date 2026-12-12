@@ -60,6 +60,48 @@ fn GenContext::emit_error_file(
       },
     ),
   )
+  let err_name = self.cfg.error_name
+  let show_arms : Array[String] = [
+    "  \{err_name}::Transport(err) => logger.write_object(err)",
+    "  \{err_name}::Decode(status~, message~, body=_) => {\n    logger.write_string(\"Failed to decode response (HTTP \")\n    logger.write_object(status)\n    logger.write_string(\")\")\n    if !message.is_empty() {\n      logger.write_string(\": \")\n      logger.write_string(message)\n    }\n  }",
+    "  \{err_name}::InvalidParam(name~, message~) => {\n    logger.write_string(\"Invalid parameter '\")\n    logger.write_string(name)\n    logger.write_string(\"'\")\n    if !message.is_empty() {\n      logger.write_string(\": \")\n      logger.write_string(message)\n    }\n  }",
+    "  \{err_name}::Api(status~, body~, parsed=_) => {\n    logger.write_string(\"API error (HTTP \")\n    logger.write_object(status)\n    logger.write_string(\")\")\n    let trimmed = body.trim()\n    if !trimmed.is_empty() {\n      logger.write_string(\": \")\n      logger.write_view(trimmed)\n    }\n  }",
+  ]
+  if self.client_uses_ws {
+    show_arms.push("  \{err_name}::WebSocket(err) => logger.write_object(err)")
+  }
+  let show_arms_str = show_arms.join("\n")
+  file.push(
+    @doc.item(
+      @doc.DocComment::empty(),
+      @doc.Decl::Impl({
+        vis: @doc.Pub,
+        type_params: [],
+        method_type_params: [],
+        self_type: @doc.Name(self.cfg.error_name),
+        trait_: @doc.Name("Show"),
+        method_name: "output",
+        params: [
+          @doc.FnParam::positional("self", @doc.Name(self.cfg.error_name)),
+          @doc.FnParam::positional("logger", @doc.Name("Logger").object()),
+        ],
+        return_type: Some(@doc.Name("Unit")),
+        error: @doc.NoRaise,
+        body: "match self {\n\{show_arms_str}\n}",
+      }),
+    ),
+  )
+  file.push(
+    @doc.item(
+      @doc.DocComment::empty(),
+      @doc.Decl::Extend({
+        vis: @doc.Pub,
+        type_name: @doc.Name(self.cfg.error_name),
+        trait_: @doc.Name("Show"),
+        methods: ["to_string"],
+      }),
+    ),
+  )
   { path: "error.mbt", content: @fmt.render_file(file), }
 }
 
