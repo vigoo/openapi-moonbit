@@ -69,6 +69,26 @@ pub(all) enum ChangeSeverity {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct ExternalVariantIR {
+  name : String
+  wire_tag : String
+  payload : FieldType?
+  docs : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ExternallyTaggedEnumDef {
+  name : String
+  variants : Array[ExternalVariantIR]
+  open : Bool
+  unknown_variant : String?
+  docs : Array[String]
+  example : @spec.Node?
+  deprecated : Bool
+  source : String
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct FieldIR {
   name : String
   wire : String
@@ -310,6 +330,7 @@ pub(all) struct TaggedEnumDef {
 pub(all) enum TypeDef {
   Record(RecordDef)
   TaggedEnum(TaggedEnumDef)
+  ExternallyTaggedEnum(ExternallyTaggedEnumDef)
   StringEnum(StringEnumDef)
   UntaggedEnum(UntaggedEnumDef)
   Alias(AliasDef)

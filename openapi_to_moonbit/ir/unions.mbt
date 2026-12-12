@@ -693,34 +693,66 @@ fn IrBuilder::try_build_member_tagged_union(
   members : Array[@spec.RefOr[@spec.Schema]],
   keyword : String,
   mb_name : String,
+  has_null : Bool,
   docs : Array[String],
   pointer : String,
 ) -> (TypeDef?, Bool) raise @spec.SpecError {
   if members.is_empty() {
     return (None, false)
   }
-  // Pre-check: resolve every member and extract its tag.
-  let resolved : Array[(@spec.Schema, MemberTag, String)] = []
-  let mut tag_property = ""
-  let seen_tags : Map[String, Unit] = Map([])
+  // Pre-check pass 1: resolve every member and confirm ALL members carry a
+  // `MemberTag` before enforcing tag-property consistency, so mixed
+  // externally-tagged unions like `[{A: const "x"}, {B: const "y"}, {const: "None"}]`
+  // never fail order-dependently with `E-union`.
+  let candidates : Array[(@spec.Schema, MemberTag, String)] = []
   for i, branch in members {
     let member_ptr = pointer + "/" + keyword + "/" + i.to_string()
     let member_schema = match branch {
       @spec.Item(item) => item
       @spec.Ref(target) =>
-        match self.resolve_schema_ref_component(target.ref_, member_ptr) {
+        match ref_component(target.ref_) {
           Some(comp) =>
-            match self.lookup_component_schema(comp) {
-              Some(s) => s
-              None => return (None, true)
+            if self.component_schemas.contains(comp) {
+              match self.lookup_component_schema(comp) {
+                Some(s) => s
+                None => return (None, true)
+              }
+            } else {
+              self.diags.error(
+                "E-dangling-ref",
+                member_ptr,
+                "$ref points to missing component schema \"\{comp}\"",
+              )
+              return (None, true)
             }
-          None => return (None, true)
+          None =>
+            if target.ref_.has_prefix("#/") {
+              match self.resolver.resolve_ref_chain(target.ref_) {
+                Some(node) =>
+                  match @spec.decode_schema(node, member_ptr, self.diags) {
+                    Some(@spec.Item(s)) => s
+                    _ => return (None, false)
+                  }
+                None => return (None, false)
+              }
+            } else {
+              ignore(self.resolve_schema_ref_component(target.ref_, member_ptr))
+              return (None, true)
+            }
         }
     }
     let tag = match member_tag_model(member_schema) {
       Some(t) => t
       None => return (None, false)
     }
+    candidates.push((member_schema, tag, member_ptr))
+  }
+  // Pre-check pass 2: verify consistent tag property and unique wire tags.
+  let resolved : Array[(@spec.Schema, MemberTag, String)] = []
+  let mut tag_property = ""
+  let seen_tags : Map[String, Unit] = Map([])
+  for entry in candidates {
+    let (member_schema, tag, member_ptr) = entry
     if tag_property == "" {
       tag_property = tag.tag_property
     } else if tag.tag_property != tag_property {
@@ -742,6 +774,11 @@ fn IrBuilder::try_build_member_tagged_union(
     seen_tags[tag.tag_value] = ()
     resolved.push((member_schema, tag, member_ptr))
   }
+  let target_name = if has_null {
+    self.type_namer.unique_type(mb_name + "Value")
+  } else {
+    mb_name
+  }
   let variant_namer = @name.Namer::new()
   let variants : Array[VariantIR] = []
   for entry in resolved {
@@ -754,7 +791,7 @@ fn IrBuilder::try_build_member_tagged_union(
         member_schema,
         tag,
         member_ptr,
-        mb_name + "." + variant_name,
+        target_name + "." + variant_name,
       ) {
       Some(p) => p
       None => return (None, true)
@@ -774,22 +811,321 @@ fn IrBuilder::try_build_member_tagged_union(
   } else {
     None
   }
-  (
-    Some(
-      TaggedEnum({
-        name: mb_name,
-        tag_property,
-        variants,
-        open: is_open,
-        unknown_variant,
-        docs,
-        example: schema.example,
-        deprecated: schema.deprecated,
-        source,
-      }),
-    ),
-    false,
+  let tagged_def = TaggedEnum({
+    name: target_name,
+    tag_property,
+    variants,
+    open: is_open,
+    unknown_variant,
+    docs,
+    example: if has_null {
+      None
+    } else {
+      schema.example
+    },
+    deprecated: schema.deprecated,
+    source,
+  })
+  if has_null {
+    self.add_def(tagged_def)
+    (
+      Some(
+        Alias({
+          name: mb_name,
+          target: FieldType::Optional(Named(target_name)),
+          docs,
+          example: schema.example,
+          deprecated: schema.deprecated,
+          source,
+        }),
+      ),
+      false,
+    )
+  } else {
+    (Some(tagged_def), false)
+  }
+}
+
+///|
+priv enum ExternalBranchItem {
+  ExtUnit(String, Array[String])
+  ExtObject(String, @spec.RefOr[@spec.Schema], String, Array[String])
+}
+
+///|
+/// Classify one branch of an externally-tagged `oneOf`/`anyOf` enum (Rust
+/// `serde` default wire format):
+/// - string literal (`{ "const": "<Tag>" }`, `{ "type": "string", "enum": ["<Tag>"] }`,
+///   or inline grouped unit string enum `{ "type": "string", "enum": ["<Tag1>", ...] }`)
+/// - single-required-property object
+///   (`{ "type": "object", "required": ["<Tag>"], "properties": { "<Tag>": <Payload> } }`)
+fn classify_external_branch(
+  schema : @spec.Schema,
+  is_ref~ : Bool,
+  base_ptr~ : String,
+) -> Array[ExternalBranchItem]? {
+  if schema.nullable || schema.types.length() > 1 {
+    return None
+  }
+  if schema.all_of is Some(_) ||
+    schema.one_of is Some(_) ||
+    schema.any_of is Some(_) ||
+    schema.not is Some(_) ||
+    schema.items is Some(_) {
+    return None
+  }
+  // Case 1: unit string literal(s)
+  if schema.properties.is_empty() &&
+    schema.additional_properties is None &&
+    (schema.type_ is None || schema.type_ is Some("string")) {
+    let vdocs = docs_from_option(schema.description)
+    match (schema.const_, schema.enum_) {
+      (Some(@spec.Str(tag)), None) => return Some([ExtUnit(tag, vdocs)])
+      (Some(@spec.Str(tag)), Some(values)) =>
+        if values.length() == 1 && values[0] == @spec.Str(tag) {
+          return Some([ExtUnit(tag, vdocs)])
+        } else {
+          return None
+        }
+      (None, Some(values)) if !values.is_empty() &&
+        (!is_ref || values.length() == 1) => {
+        let out : Array[ExternalBranchItem] = []
+        let per_docs = if values.length() == 1 { vdocs } else { [] }
+        for v in values {
+          match v {
+            @spec.Str(tag) => out.push(ExtUnit(tag, per_docs))
+            _ => return None
+          }
+        }
+        return Some(out)
+      }
+      _ => return None
+    }
+  }
+  // Case 2: single-required-property object wrapper
+  let is_obj_type = schema.type_ is Some("object") ||
+    (schema.type_ is None && !schema.properties.is_empty())
+  let allows_no_extra = schema.additional_properties is None ||
+    schema.additional_properties
+    is Some(@spec.AdditionalProperties::Allowed(false))
+  if is_obj_type &&
+    allows_no_extra &&
+    schema.const_ is None &&
+    schema.enum_ is None &&
+    schema.properties.length() == 1 {
+    let (prop_name, prop_ref) = schema.properties[0]
+    if schema.required.length() == 1 && schema.required[0] == prop_name {
+      let prop_ptr = @spec.pointer_join(
+        @spec.pointer_join(base_ptr, "properties"),
+        prop_name,
+      )
+      let vdocs = match schema.description {
+        Some(_) => docs_from_option(schema.description)
+        None =>
+          match prop_ref {
+            @spec.Item(ps) => docs_from_option(ps.description)
+            @spec.Ref(r) => docs_from_option(r.description)
+          }
+      }
+      return Some([ExtObject(prop_name, prop_ref, prop_ptr, vdocs)])
+    }
+  }
+  None
+}
+
+///|
+/// Try lowering a `oneOf`/`anyOf` schema as an externally-tagged enum where
+/// every branch is either a string literal (`"Keep"`) or a single-required-key
+/// object (`{"Set": <Payload>}`) with mutually disjoint tag keys across all
+/// branches. If all branches are string literals (zero object branches),
+/// lowers cleanly to a `StringEnum`.
+fn IrBuilder::try_build_externally_tagged_union(
+  self : IrBuilder,
+  source : String,
+  schema : @spec.Schema,
+  members : Array[@spec.RefOr[@spec.Schema]],
+  keyword : String,
+  mb_name : String,
+  has_null : Bool,
+  docs : Array[String],
+  pointer : String,
+) -> (TypeDef?, Bool) raise @spec.SpecError {
+  if members.length() < 2 {
+    return (None, false)
+  }
+  let parsed : Array[ExternalBranchItem] = []
+  let seen_tags : Map[String, Unit] = Map([])
+  let mut object_count : Int32 = 0
+  for i, branch in members {
+    let member_ptr = pointer + "/" + keyword + "/" + i.to_string()
+    let (member_schema, is_ref, base_ptr) = match branch {
+      @spec.Item(item) => (item, false, member_ptr)
+      @spec.Ref(target) => {
+        let sib_nullable = target.siblings
+          .iter()
+          .any(fn(pair) { pair.0 == "nullable" && pair.1 is @spec.Bool(true) })
+        if sib_nullable {
+          return (None, false)
+        }
+        match ref_component(target.ref_) {
+          Some(comp) =>
+            match self.lookup_component_schema(comp) {
+              Some(s) => (s, true, "/components/schemas/\{comp}")
+              None => return (None, false)
+            }
+          None =>
+            if target.ref_.has_prefix("#/") {
+              match self.resolver.resolve_ref_chain(target.ref_) {
+                Some(node) => {
+                  let probe_diags = @spec.Diagnostics::new(mode=@spec.Lenient)
+                  match @spec.decode_schema(node, member_ptr, probe_diags) {
+                    Some(@spec.Item(s)) => (s, true, target.ref_[1:].to_owned())
+                    _ => return (None, false)
+                  }
+                }
+                None => return (None, false)
+              }
+            } else {
+              return (None, false)
+            }
+        }
+      }
+    }
+    let items = match
+      classify_external_branch(member_schema, is_ref~, base_ptr~) {
+      Some(xs) => xs
+      None => return (None, false)
+    }
+    for item in items {
+      let tag_key = match item {
+        ExtUnit(k, _) => k
+        ExtObject(k, _, _, _) => {
+          object_count += 1
+          k
+        }
+      }
+      if seen_tags.contains(tag_key) {
+        return (None, false)
+      }
+      seen_tags[tag_key] = ()
+      parsed.push(item)
+    }
+  }
+  if parsed.is_empty() {
+    return (None, false)
+  }
+  let target_name = if has_null {
+    self.type_namer.unique_type(mb_name + "Value")
+  } else {
+    mb_name
+  }
+  // All string literals (0 object branches) -> clean StringEnum with `to_wire()`
+  if object_count == 0 {
+    let nodes : Array[@spec.Node] = []
+    for item in parsed {
+      match item {
+        ExtUnit(tag, _) => nodes.push(@spec.Str(tag))
+        ExtObject(_, _, _, _) => ()
+      }
+    }
+    let enum_def = self.string_enum_def(
+      source, target_name, nodes, schema, pointer,
+    )
+    if has_null {
+      self.add_def(enum_def)
+      return (
+        Some(
+          Alias({
+            name: mb_name,
+            target: FieldType::Optional(Named(target_name)),
+            docs,
+            example: schema.example,
+            deprecated: schema.deprecated,
+            source,
+          }),
+        ),
+        false,
+      )
+    }
+    return (Some(enum_def), false)
+  }
+  let variant_namer = @name.Namer::new()
+  let variants : Array[ExternalVariantIR] = []
+  for item in parsed {
+    match item {
+      ExtUnit(wire_tag, vdocs) => {
+        let variant_name = variant_namer.unique_type(
+          @name.ident_pascal(wire_tag),
+        )
+        variants.push({
+          name: variant_name,
+          wire_tag,
+          payload: None,
+          docs: vdocs,
+        })
+      }
+      ExtObject(wire_tag, prop_ref, prop_ptr, vdocs) => {
+        let variant_name = variant_namer.unique_type(
+          @name.ident_pascal(wire_tag),
+        )
+        let payload_ft = match
+          self.field_type_of_ref(
+            prop_ref,
+            pointer=prop_ptr,
+            name_context=target_name + "." + variant_name,
+          ) {
+          Some(ft) => ft
+          None => return (None, true)
+        }
+        variants.push({
+          name: variant_name,
+          wire_tag,
+          payload: Some(payload_ft),
+          docs: vdocs,
+        })
+      }
+    }
+  }
+  let is_open = ext_bool(schema.extras, "x-moonbit-open", pointer, self.diags).unwrap_or(
+    self.options.open_tagged_unions,
   )
+  let unknown_variant = if is_open {
+    Some(allocate_unknown_variant(variant_namer))
+  } else {
+    None
+  }
+  let ext_def = ExternallyTaggedEnum({
+    name: target_name,
+    variants,
+    open: is_open,
+    unknown_variant,
+    docs,
+    example: if has_null {
+      None
+    } else {
+      schema.example
+    },
+    deprecated: schema.deprecated,
+    source,
+  })
+  if has_null {
+    self.add_def(ext_def)
+    (
+      Some(
+        Alias({
+          name: mb_name,
+          target: FieldType::Optional(Named(target_name)),
+          docs,
+          example: schema.example,
+          deprecated: schema.deprecated,
+          source,
+        }),
+      ),
+      false,
+    )
+  } else {
+    (Some(ext_def), false)
+  }
 }
 
 ///|
@@ -920,31 +1256,11 @@ fn IrBuilder::build_union_def(
   let effective_members = if !non_null.is_empty() { non_null } else { members }
   // 2. Encoding B tagged union (must run before 1-member unwrap so single-variant
   //    tagged unions like `FieldSource` keep their clean enum representation!)
-  let tagged_target_name = if has_null {
-    self.type_namer.unique_type(mb_name + "Value")
-  } else {
-    mb_name
-  }
   let (tagged_opt, hard_error) = self.try_build_member_tagged_union(
-    source, schema, effective_members, keyword, tagged_target_name, docs, pointer,
+    source, schema, effective_members, keyword, mb_name, has_null, docs, pointer,
   )
   match tagged_opt {
-    Some(def) =>
-      if has_null {
-        self.add_def(def)
-        return Some(
-          Alias({
-            name: mb_name,
-            target: FieldType::Optional(Named(tagged_target_name)),
-            docs,
-            example: schema.example,
-            deprecated: schema.deprecated,
-            source,
-          }),
-        )
-      } else {
-        return Some(def)
-      }
+    Some(def) => return Some(def)
     None => if hard_error { return None }
   }
   // 2b. Single non-tagged member `[X]` -> unwrap alias (guard cyclic aliases)
@@ -998,6 +1314,15 @@ fn IrBuilder::build_union_def(
         )
       None => return None
     }
+  }
+  // 2c. Externally-tagged enum (Rust serde / Golem 1.6 single-key object and/or
+  //     string-literal `const`/`enum` branches with mutually disjoint tags)
+  let (ext_opt, ext_hard_error) = self.try_build_externally_tagged_union(
+    source, schema, effective_members, keyword, mb_name, has_null, docs, pointer,
+  )
+  match ext_opt {
+    Some(def) => return Some(def)
+    None => if ext_hard_error { return None }
   }
   // 3. Shape-distinguishable untagged structural union (distinct JSON shapes)
   let buckets : Map[String, Unit] = Map([])

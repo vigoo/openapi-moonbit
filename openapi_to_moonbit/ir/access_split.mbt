@@ -64,6 +64,13 @@ fn def_direct_refs(def : TypeDef, for_write? : Bool) -> Array[String] {
             }
         }
       }
+    ExternallyTaggedEnum(u) =>
+      for v in u.variants {
+        match v.payload {
+          Some(ft) => collect_ft_names(ft, out)
+          None => ()
+        }
+      }
     UntaggedEnum(u) =>
       for v in u.variants {
         collect_ft_names(v.type_, out)
@@ -146,6 +153,16 @@ fn project_def(
           t.example
         },
       })
+    }
+    ExternallyTaggedEnum(u) => {
+      let variants = u.variants.map(v => {
+        let payload = match v.payload {
+          Some(ft) => Some(rewrite_ft_names(ft, name_map))
+          None => None
+        }
+        { ..v, payload, }
+      })
+      ExternallyTaggedEnum({ ..u, name: new_name, variants, example: None, })
     }
     UntaggedEnum(u) => {
       let variants = u.variants.map(v => {

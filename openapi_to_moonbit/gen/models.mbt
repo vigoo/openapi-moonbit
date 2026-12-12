@@ -1117,6 +1117,160 @@ fn GenContext::emit_tagged_enum_def(
 }
 
 ///|
+fn GenContext::emit_externally_tagged_enum_def(
+  self : GenContext,
+  u : @ir.ExternallyTaggedEnumDef,
+  file : @doc.SourceFile,
+) -> Unit {
+  let type_name = self.type_name(u.name)
+  let derives = self.derives_for(u.name)
+  let variants : Array[@doc.EnumVariant] = []
+  let unit_variants : Array[@ir.ExternalVariantIR] = []
+  let obj_variants : Array[(@ir.ExternalVariantIR, @ir.FieldType)] = []
+  for v in u.variants {
+    match v.payload {
+      None => {
+        unit_variants.push(v)
+        variants.push({
+          name: v.name,
+          payload: [],
+          doc: @doc.DocComment::new(v.docs),
+        })
+      }
+      Some(ft) => {
+        obj_variants.push((v, ft))
+        variants.push({
+          name: v.name,
+          payload: [(None, self.field_type_expr(ft, in_model=true))],
+          doc: @doc.DocComment::new(v.docs),
+        })
+      }
+    }
+  }
+  match u.unknown_variant {
+    Some(unk) =>
+      variants.push({
+        name: unk,
+        payload: [(None, @doc.TypeExpr::qualified("cjson", "Json"))],
+        doc: @doc.DocComment::new(["Fallback for unrecognized union variants."]),
+      })
+    None => ()
+  }
+  file.push(
+    @doc.item_with_attrs(
+      @doc.DocComment::new(u.docs),
+      deprecated_attrs(u.deprecated),
+      @doc.Decl::Enum({
+        name: type_name,
+        type_params: [],
+        vis: @doc.PubAll,
+        variants,
+        derives,
+        non_exhaustive: false,
+      }),
+    ),
+  )
+
+  // FromJson
+  let build_obj_match = () => {
+    let obj_arms : Array[String] = []
+    for entry in obj_variants {
+      let (v, ft) = entry
+      let tag_lit = mbt_string_lit(v.wire_tag)
+      let dec = self.emit_decode_expr(ft, "__vr", in_model=true)
+      obj_arms.push("\{tag_lit} => \{type_name}::\{v.name}(\{dec})")
+    }
+    match u.unknown_variant {
+      Some(unk) => obj_arms.push("_ => \{type_name}::\{unk}(__r.raw())")
+      None =>
+        obj_arms.push(
+          "other => {\n  let __err = __r.error(\"unknown \{type_name} tag: \" + other)\n  raise __err\n}",
+        )
+    }
+    let obj_arms_str = obj_arms.join("\n")
+    "match __r.read_object() {\n  [(__tag, __vr)] =>\n    match __tag {\n      \{obj_arms_str}\n    }\n  _ => {\n    let __err = __r.error(\"expected single-key object for \{type_name}\")\n    raise __err\n  }\n}"
+  }
+  let from_body = if obj_variants.is_empty() && unit_variants.is_empty() {
+    match u.unknown_variant {
+      Some(unk) =>
+        "let __r = @rjson.JsonReader::new(json, path)\n\{type_name}::\{unk}(__r.raw())"
+      None =>
+        "let __r = @rjson.JsonReader::new(json, path)\nlet __err = __r.error(\"no variants for \{type_name}\")\nraise __err"
+    }
+  } else if unit_variants.is_empty() && u.unknown_variant is None {
+    "let __r = @rjson.JsonReader::new(json, path)\n" + build_obj_match()
+  } else if obj_variants.is_empty() {
+    let unit_arms : Array[String] = []
+    for v in unit_variants {
+      let tag_lit = mbt_string_lit(v.wire_tag)
+      unit_arms.push("\{tag_lit} => \{type_name}::\{v.name}")
+    }
+    match u.unknown_variant {
+      Some(unk) => unit_arms.push("_ => \{type_name}::\{unk}(__r.raw())")
+      None =>
+        unit_arms.push(
+          "other => {\n  let __err = __r.error(\"unknown \{type_name} tag: \" + other)\n  raise __err\n}",
+        )
+    }
+    "let __r = @rjson.JsonReader::new(json, path)\nmatch __r.read_string() {\n" +
+    unit_arms.join("\n") +
+    "\n}"
+  } else {
+    let str_arm = if unit_variants.is_empty() {
+      match u.unknown_variant {
+        Some(unk) => "@cjson.String(_) => \{type_name}::\{unk}(__r.raw())"
+        None =>
+          "@cjson.String(_) => {\n  let __err = __r.error(\"expected single-key object for \{type_name}\")\n  raise __err\n}"
+      }
+    } else {
+      let unit_arms : Array[String] = []
+      for v in unit_variants {
+        let tag_lit = mbt_string_lit(v.wire_tag)
+        unit_arms.push("\{tag_lit} => \{type_name}::\{v.name}")
+      }
+      match u.unknown_variant {
+        Some(unk) => unit_arms.push("_ => \{type_name}::\{unk}(__r.raw())")
+        None =>
+          unit_arms.push(
+            "other => {\n  let __err = __r.error(\"unknown \{type_name} tag: \" + other)\n  raise __err\n}",
+          )
+      }
+      let unit_arms_str = unit_arms.join("\n")
+      "@cjson.String(__tag) =>\n  match __tag {\n    \{unit_arms_str}\n  }"
+    }
+    let obj_block = build_obj_match()
+    "let __r = @rjson.JsonReader::new(json, path)\nmatch __r.raw() {\n  \{str_arm}\n  @cjson.Object(_) =>\n    \{obj_block}\n  _ => {\n    let __err = __r.error(\"expected string or single-key object for \{type_name}\")\n    raise __err\n  }\n}"
+  }
+  file.push(make_from_json_impl(type_name, from_body))
+
+  // ToJson
+  let enc_arms : Array[String] = []
+  for v in u.variants {
+    let tag_lit = mbt_string_lit(v.wire_tag)
+    match v.payload {
+      None =>
+        enc_arms.push(
+          "\{type_name}::\{v.name} => @rjson.write_string(\{tag_lit})",
+        )
+      Some(ft) => {
+        let enc = self.emit_encode_expr(ft, "__payload", in_model=true)
+        enc_arms.push(
+          "\{type_name}::\{v.name}(__payload) => @rjson.ObjectBuilder::new().field(\{tag_lit}, \{enc}).build()",
+        )
+      }
+    }
+  }
+  match u.unknown_variant {
+    Some(unk) => enc_arms.push("\{type_name}::\{unk}(raw) => raw")
+    None => ()
+  }
+  let to_body = "match self {\n" + enc_arms.join("\n") + "\n}"
+  for it in make_to_json_impl(type_name, to_body) {
+    file.push(it)
+  }
+}
+
+///|
 fn GenContext::emit_untagged_enum_def(
   self : GenContext,
   u : @ir.UntaggedEnumDef,
@@ -1240,6 +1394,13 @@ fn collect_def_refs(def : @ir.TypeDef) -> Array[String] {
             for f in fs {
               collect_named_refs(f.type_, out)
             }
+        }
+      }
+    @ir.ExternallyTaggedEnum(u) =>
+      for v in u.variants {
+        match v.payload {
+          Some(ft) => collect_named_refs(ft, out)
+          None => ()
         }
       }
     @ir.StringEnum(_) => ()
@@ -1501,6 +1662,7 @@ fn GenContext::emit_type_def(
     @ir.Record(r) => self.emit_record_def(r, file)
     @ir.StringEnum(e) => self.emit_string_enum_def(e, file)
     @ir.TaggedEnum(u) => self.emit_tagged_enum_def(u, file)
+    @ir.ExternallyTaggedEnum(u) => self.emit_externally_tagged_enum_def(u, file)
     @ir.UntaggedEnum(u) => self.emit_untagged_enum_def(u, file)
     @ir.Alias(a) => self.emit_alias_def(a, file)
   }

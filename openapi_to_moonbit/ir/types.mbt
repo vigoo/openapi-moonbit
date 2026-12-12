@@ -155,6 +155,38 @@ pub(all) struct TaggedEnumDef {
 }
 
 ///|
+/// One variant of an externally-tagged union (Rust `serde` default wire format):
+/// - `payload: None` -> bare JSON string `"<wire_tag>"`
+/// - `payload: Some(T)` -> single-key JSON object `{"<wire_tag>": <T>}`
+#derive(Debug, Eq)
+pub(all) struct ExternalVariantIR {
+  /// MoonBit-safe Pascal variant name (uniquified within the enum).
+  name : String
+  /// Wire tag string (bare string for unit variants, sole object key for payload variants).
+  wire_tag : String
+  /// `None` for unit string-literal variants; `Some(ft)` for single-key object variants.
+  payload : FieldType?
+  docs : Array[String]
+}
+
+///|
+/// Externally-tagged union definition payload (e.g. `"Keep"` | `{"Set": "..."}`).
+#derive(Debug, Eq)
+pub(all) struct ExternallyTaggedEnumDef {
+  name : String
+  variants : Array[ExternalVariantIR]
+  /// Open unions gain a fallback variant at codegen.
+  open : Bool
+  /// Pre-allocated MoonBit name for the open fallback variant (when `open`),
+  /// guaranteed not to collide with any known variant name.
+  unknown_variant : String?
+  docs : Array[String]
+  example : @spec.Node?
+  deprecated : Bool
+  source : String
+}
+
+///|
 /// String-enum definition payload.
 #derive(Debug, Eq)
 pub(all) struct StringEnumDef {
@@ -203,6 +235,7 @@ pub(all) struct AliasDef {
 pub(all) enum TypeDef {
   Record(RecordDef)
   TaggedEnum(TaggedEnumDef)
+  ExternallyTaggedEnum(ExternallyTaggedEnumDef)
   StringEnum(StringEnumDef)
   UntaggedEnum(UntaggedEnumDef)
   Alias(AliasDef)
@@ -214,6 +247,7 @@ pub fn TypeDef::name(self : TypeDef) -> String {
   match self {
     Record(data) => data.name
     TaggedEnum(data) => data.name
+    ExternallyTaggedEnum(data) => data.name
     StringEnum(data) => data.name
     UntaggedEnum(data) => data.name
     Alias(data) => data.name
@@ -226,6 +260,7 @@ pub fn TypeDef::source(self : TypeDef) -> String {
   match self {
     Record(data) => data.source
     TaggedEnum(data) => data.source
+    ExternallyTaggedEnum(data) => data.source
     StringEnum(data) => data.source
     UntaggedEnum(data) => data.source
     Alias(data) => data.source
